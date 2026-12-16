@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Returned works | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/vendor/geoman/leaflet-geoman.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .work-area { height: calc(100vh - 330px); min-height: 560px; grid-template-columns: 440px 1fr; }
+  .work-area > .card { min-height: 0; display: flex; flex-direction: column; }
+  .rsum { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line-2); text-align: center; }
+  .rsum div { padding: 8px 4px; border-right: 1px solid var(--line-2); font-size: .76rem; color: var(--muted); }
+  .rsum div:last-child { border-right: 0; } .rsum b { display: block; font-size: 1.15rem; }
+  .guide { padding: 8px 14px; font-size: .78rem; color: var(--muted); border-bottom: 1px solid var(--line-2); background: #fafbfc; }
+  .guide b { color: var(--navy-900); }
+  .rlist { overflow: auto; flex: 1; min-height: 120px; }
+  .rw { padding: 11px 14px; border-bottom: 1px solid var(--line-2); cursor: pointer; border-left: 4px solid transparent; }
+  .rw:hover { background: #f8fafc; } .rw.sel { background: var(--saffron-50); }
+  .rw.s-returned { border-left-color: var(--amber-700); } .rw.s-correcting { border-left-color: var(--navy-700); } .rw.s-rejected { border-left-color: #9aa7b4; opacity: .8; }
+  .rw b { font-weight: 600; color: var(--navy-900); }
+  .why { margin-top: 6px; padding: 6px 8px; border-radius: 4px; background: var(--amber-50); color: var(--amber-700); font-size: .82rem; }
+  .why.rej { background: var(--red-50); color: var(--red-700); }
+  .rw .next { margin-top: 6px; font-size: .78rem; font-weight: 600; color: var(--navy-700); }
+  .edit { border-top: 2px solid var(--saffron-500); padding: 12px 14px; background: #fafbfc; overflow-y: auto; max-height: 58%; }
+  .edit h4 { margin: 0 0 6px; font-size: .9rem; color: var(--navy-900); }
+  .edit .sec { margin-top: 10px; font-size: .72rem; text-transform: uppercase; letter-spacing: .3px; color: var(--muted); font-weight: 700; }
+  .edit .size { font-size: .82rem; margin: 4px 0 6px; }
+  .hist { margin: 6px 0 0; padding-left: 16px; font-size: .76rem; color: var(--muted); }
+  /* plotting bar: bottom centre of the map, keys shown on the buttons (same as Step 4) */
+  .plotbar { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 900; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--saffron-500); border-radius: var(--radius); box-shadow: 0 2px 10px rgba(0,0,0,.18); padding: 6px 8px 6px 12px; display: none; align-items: center; gap: 12px; font-size: .8rem; width: max-content; max-width: min(860px, calc(100% - 24px)); }
+  .plotbar.on { display: flex; }
+  .plotbar .pb-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .plotbar #pb-msg { font-weight: 600; color: var(--navy-900); }
+  .plotbar #pb-measure:empty { display: none; }
+  .plotbar .pb-btns { display: flex; gap: 6px; flex: none; }
+  .plotbar .btn { height: 28px; padding: 0 9px; font-size: .78rem; white-space: nowrap; }
+  #toast { bottom: 190px !important; }
+  @media (max-width: 900px) { .plotbar { flex-wrap: wrap; } .plotbar kbd { display: none; } }
+</style>
+</head>
+<body data-shell="app" data-role="gp" data-nav="dashboard">
+<main id="main" class="page">
+  <div class="page-head">
+    <div><h1>Returned works</h1><p id="sub">Correct the works the Block or District returned, then send them back for review.</p></div>
+    <div class="actions"><a class="btn outline" href="dashboard.html#returned">← Dashboard</a><button class="btn go" id="send" disabled>Send corrections</button></div>
+  </div>
+  <div class="grid work-area">
+    <aside class="card">
+      <div class="card-head"><h3>Returned and rejected works</h3><span class="small muted" id="res-id"></span></div>
+      <div class="rsum" id="rsum"></div>
+      <div class="guide"><b>1</b> Read the reviewer's reason · <b>2</b> Correct the location or details · <b>3</b> Save · <b>4</b> Send corrections</div>
+      <div class="rlist" id="rlist"></div>
+      <div class="edit" id="edit" hidden></div>
+    </aside>
+    <div class="card map-card" style="position:relative">
+      <div class="plotbar" id="plotbar" role="region" aria-label="Correcting the location"><div class="pb-text"><span id="pb-msg"></span><span id="pb-measure" aria-live="polite"></span></div>
+        <div class="pb-btns"><button class="btn outline sm" id="pb-undo" title="Undo (Backspace or Ctrl+Z)">Undo <kbd class="k">⌫</kbd></button><button class="btn sm" id="pb-done" title="Keep this location (Enter)">Done <kbd class="k">Enter</kbd></button><button class="btn outline sm" id="pb-cancel" title="Cancel (Esc)">Cancel <kbd class="k">Esc</kbd></button></div></div>
+      <div class="card-head"><h3 id="map-title">Map</h3><span class="small muted"><span style="color:#d93025">●</span> returned · <span style="color:#0b6094">●</span> corrected · <span style="color:#8a99a8">●</span> other works · white dashed = location before correction</span></div>
+      <div id="map" class="map"></div>
+    </div>
+  </div>
+</main>
+
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/vendor/geoman/leaflet-geoman.min.js"></script>
+<script src="assets/vendor/turf/turf.min.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/sizecheck.js"></script>
+<script>
+  /* GP: correct a work the Block or District returned (local name, quantity, location) and send it back.
+     The signed resolution never changes; each correction is kept as a revision and shown to the reviewer. */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const P = new URLSearchParams(location.search);
+  let R = null, sel = null, draft = null, mode = null, editLayer = null, drawLayer = null, history = [];
+  const m = VG.map('map'), otherLayer = L.layerGroup().addTo(m), workLayer = L.layerGroup().addTo(m);
+  const poly = VG.D.boundary, ring = poly.map(p => [+p[1], +p[0]]); if (ring.length) ring.push(ring[0]);
+  const BND = ring.length >= 4 ? turf.polygon([ring]) : null;
+  const LEVEL = { block: 'Block', district: 'District' };
+  const COL = { returned: '#d93025', correcting: '#0b6094', rejected: '#7d8b99', other: '#8a99a8' };
+  const KIND = { point: 'point', line: 'line', area: 'area' };
+  const shapeOf = (g, col, extra) => g.type === 'point' ? L.circleMarker(g.coords, { radius: 8, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1, ...extra })
+    : g.type === 'line' ? L.polyline(g.coords, { color: col, weight: 5, ...extra }) : L.polygon(g.coords, { color: col, weight: 3, fillOpacity: .2, ...extra });
+  const inside = (g) => { if (!BND) return true; try { const f = g.type === 'point' ? turf.point([g.coords[1], g.coords[0]]) : g.type === 'line' ? turf.lineString(g.coords.map(p => [p[1], p[0]])) : turf.polygon([[...g.coords.map(p => [p[1], p[0]]), [g.coords[0][1], g.coords[0][0]]]]);
+    return g.type === 'point' ? turf.booleanPointInPolygon(f, BND) : turf.booleanWithin(f, BND); } catch (e) { return false; } };
+  const work = () => R && R.works.find(x => x.no === sel);
+  const unitText = (w) => String(w.qty || '').split(' ').slice(1).join(' ');
+  const qtyNow = () => { const q = document.getElementById('e-qty'); return q && q.value !== '' ? +q.value : (work() || {}).qty_n; };
+  const sizeHtml = (g, w) => { const c = VGSIZE.compare(g, qtyNow(), unitText(w)); return c ? VGSIZE.html(c) : g && g.type === 'point' ? '<span class="muted">Point work: no length or area to compare</span>' : ''; };
+
+  async function load() {
+    let id = P.get('res');
+    try {
+      if (!id) { const mine = await VG.api('my/resolutions'); const withRet = (mine.returned || [])[0] || {}; id = withRet.resolution || (mine.items[0] || {}).id; }
+      if (!id) { document.getElementById('rlist').innerHTML = '<div class="empty"><b>No returned works</b>Nothing has been returned to the Panchayat.</div>'; return; }
+      R = await VG.api(`returns/${id}`);
+    } catch (e) { document.getElementById('rlist').innerHTML = `<div class="empty"><b>Could not load</b>${esc(e.message || '')}</div>`; return; }
+    document.getElementById('res-id').textContent = `${R.resolution.res_id} · FY ${R.resolution.fy_display}`;
+    if (R.resolution.level === 'block') {  /* the Block corrects its own works the District returned */
+      const back = document.querySelector('.actions a'); back.href = 'block-dashboard.html#returned';
+      document.getElementById('sub').textContent = `Correct the works the District returned on your Block resolution for ${R.resolution.unit_name}, then send them back.`;
+    }
+    draw(); fitAll();
+    const first = R.works.find(w => w.status.state === 'returned'); if (first && R.can_write) pick(first.no);
+  }
+  function fitAll() { const all = [...R.works, ...R.others].map(r => r.geom).filter(Boolean).flatMap(g => g.type === 'point' ? [g.coords] : g.coords);
+    if (all.length) m.fitBounds(L.latLngBounds(all), { padding: [60, 60], maxZoom: 16 }); }
+
+  function draw() {
+    const n = (s) => R.works.filter(w => w.status.state === s).length, nRet = n('returned'), nCor = n('correcting'), nRej = n('rejected');
+    document.getElementById('rsum').innerHTML = `<div><b style="color:var(--amber-700)">${nRet}</b>To correct</div><div><b style="color:var(--navy-700)">${nCor}</b>Corrected, not sent</div><div><b style="color:var(--red-700)">${nRej}</b>Rejected (final)</div>`;
+    const send = document.getElementById('send'); send.disabled = !nCor || !R.can_write || !!mode;
+    send.textContent = nCor ? `Send ${nCor} correction${nCor > 1 ? 's' : ''}` : 'Send corrections';
+    send.title = nRet && nCor ? `${nRet} returned work${nRet > 1 ? 's are' : ' is'} not corrected yet; you can send now and the rest later` : '';
+    document.getElementById('rlist').innerHTML = R.works.map(w => { const st = w.status, rej = st.state === 'rejected', cor = st.state === 'correcting';
+      const c = w.geom && VGSIZE.compare(w.geom, w.qty_n, unitText(w));
+      return `<div class="rw s-${esc(st.state)} ${sel === w.no ? 'sel' : ''}" data-no="${esc(w.no)}"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(w.no)}. ${esc(w.local || w.work)}</b><span class="badge ${rej ? 'ret' : cor ? 'info' : 'pending'}">${esc(cor ? (w.drop ? 'Drop proposed, not sent' : 'Corrected, not sent') : st.label)}</span></div>
+        <div class="small muted">${esc(w.work)} · ${esc(w.qty)}${c ? ` · drawn ${esc(c.drawn)} <span class="${c.off ? 'pct-off' : ''}">(${esc(c.pct)})</span>` : ''}${w.revision ? ` · revision ${w.revision}` : ''}</div>
+        <div class="why ${rej ? 'rej' : ''}"><b>${rej ? 'Rejected' : 'Returned'} by ${LEVEL[st.by] || 'reviewer'}:</b> ${esc(st.reason || '—')}${rej ? '<br>A rejected work is final and cannot be corrected this year.' : ''}</div>
+        ${!rej && R.can_write && sel !== w.no ? `<div class="next">${cor ? 'Saved. Open to change again, or press Send corrections.' : 'Correct this work →'}</div>` : ''}</div>`; }).join('')
+      || '<div class="empty"><b>Nothing waiting</b>All corrections have been sent. The reviewer now checks only those works.</div>';
+    drawMap();
+  }
+  function drawMap() {
+    otherLayer.clearLayers();
+    R.others.forEach(r => { if (!r.geom) return; shapeOf(r.geom, COL.other).bindTooltip(esc(r.local || r.work)).addTo(otherLayer); });
+    workLayer.clearLayers();
+    R.works.forEach(r => { if (!r.geom) return;
+      const cur = r.no === sel && draft ? draft : r.geom, busy = r.no === sel && mode;
+      /* the location before this correction, faint and dashed, while correcting */
+      if (r.no === sel && (draft || mode)) shapeOf(r.geom, '#ffffff', { opacity: .95, fillOpacity: .08, dashArray: '8 6', weight: 3, interactive: false, ...(r.geom.type === 'point' ? { fillColor: '#ffffff', color: '#d93025', fillOpacity: .6, dashArray: '3 3' } : {}) }).addTo(workLayer);
+      if (busy) return;
+      const l = shapeOf(cur, r.no === sel && draft ? COL.correcting : COL[r.status.state] || COL.returned);
+      l.bindTooltip(`${esc(r.no)}. ${esc(r.local || r.work)}`, { permanent: r.no === sel, direction: 'right', className: 'map-label' }).on('click', () => pick(r.no)).addTo(workLayer); });
+  }
+
+  function pick(no) {
+    if (mode) stopMode(false);
+    if (sel !== no) draft = null;
+    sel = no; const w = work(); if (!w) return;
+    const can = w.status.state !== 'rejected' && R.can_write, ed = document.getElementById('edit');
+    document.getElementById('map-title').textContent = `${w.no}. ${w.local || w.work}`;
+    ed.hidden = !can;
+    if (can) {
+      const g = draft || w.geom, kind = g ? g.type : null, hist = (R.revisions || {})[w.no] || [];
+      ed.innerHTML = `<h4>Correcting ${esc(w.no)} · ${esc(w.local || w.work)}</h4>
+        <div class="why"><b>Reason from ${LEVEL[w.status.by] || 'the reviewer'}:</b> ${esc(w.status.reason || '—')}</div>
+        <div class="sec">Location</div>
+        ${g ? `<div class="size" id="e-size">${sizeHtml(g, w)}</div>${draft ? '<div class="small" style="color:var(--navy-700);margin-bottom:4px">New location ready. Press <b>Save correction</b> to keep it.</div>' : ''}
+          <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn outline sm" id="e-adjust">${kind === 'point' ? 'Move point' : 'Adjust shape'}</button><button class="btn outline sm" id="e-redraw">Redraw</button>${draft ? '<button class="btn ghost sm" id="e-revert">Undo location change</button>' : ''}</div>`
+          : '<div class="small muted">This work has no location.</div>'}
+        <div class="sec">Details</div>
+        <div class="field" style="margin:4px 0 6px"><label for="e-local">Local name <span class="req">*</span></label><input class="input" id="e-local" maxlength="120" value="${esc(w.local || '')}"></div>
+        <div class="field" style="margin:0 0 8px"><label for="e-qty">Quantity <span class="muted small">${esc(unitText(w).toLowerCase())}</span></label><input class="input" id="e-qty" inputmode="decimal" value="${w.qty_n != null ? esc(w.qty_n) : ''}"></div>
+        <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" id="e-save">Save correction</button><button class="btn ghost sm" id="e-close" style="margin-left:auto">Close ✕</button></div>
+        <div class="sec">Or propose to drop this work</div>
+        ${w.drop ? `<div class="small" style="color:var(--navy-700);margin-bottom:4px">Drop proposed: ${esc(w.drop_reason || '')}. Saving a correction above withdraws it.</div>` : ''}
+        <div class="field" style="margin:4px 0 6px"><label for="e-drop">Reason for dropping</label><textarea class="input" id="e-drop" maxlength="500" rows="2" placeholder="For example: land not available, work no longer needed">${esc(w.drop ? w.drop_reason || '' : '')}</textarea></div>
+        <div class="small muted" style="margin-bottom:6px">The ${LEVEL[w.status.by] || 'reviewer'} decides on the drop; if the District agrees, the work leaves this year's plan.</div>
+        <button class="btn outline sm" id="e-dropbtn" style="color:var(--red-700)">Propose to drop</button>
+        ${hist.length ? `<div class="sec">History</div><ul class="hist">${hist.map(h => `<li>Revision ${h.rev}: returned by ${esc(LEVEL[h.returned_by] || h.returned_by || 'reviewer')} (${esc(h.reason || '—')}), corrected ${esc(h.at || '')}${h.sent_at ? ', sent ' + esc(h.sent_at) : ', not sent yet'}</li>`).join('')}</ul>` : ''}`;
+      const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
+      on('e-adjust', startAdjust); on('e-redraw', startRedraw); on('e-save', saveCorrection); on('e-dropbtn', proposeDrop);
+      on('e-revert', () => { draft = null; pick(sel); });
+      on('e-close', () => { sel = null; draft = null; ed.hidden = true; document.getElementById('map-title').textContent = 'Map'; draw(); });
+      document.getElementById('e-qty').oninput = () => { const s = document.getElementById('e-size'); if (s && (draft || w.geom)) s.innerHTML = sizeHtml(draft || w.geom, w); };
+    }
+    const g = draft || w.geom; if (g) m.fitBounds(L.latLngBounds(g.type === 'point' ? [g.coords] : g.coords), { padding: [80, 80], maxZoom: 17 });
+    draw();
+  }
+  document.getElementById('rlist').onclick = (e) => { const r = e.target.closest('.rw'); if (r) pick(r.dataset.no); };
+
+  /* ---- correcting the location: adjust the shape in place, or redraw it (same tools and keys as Step 4) ---- */
+  const bar = document.getElementById('plotbar');
+  function showBar(msg, btns) { document.getElementById('pb-msg').textContent = msg;
+    ['undo', 'done', 'cancel'].forEach(b => { document.getElementById('pb-' + b).style.display = btns.includes(b) ? '' : 'none'; });
+    document.getElementById('pb-done').firstChild.textContent = mode === 'draw' ? 'Finish ' : 'Done ';
+    bar.classList.add('on'); }
+  const ptsOf = (layer, type) => type === 'point' ? [+layer.getLatLng().lat.toFixed(6), +layer.getLatLng().lng.toFixed(6)]
+    : (type === 'area' ? layer.getLatLngs()[0] : layer.getLatLngs()).map(p => [+p.lat.toFixed(6), +p.lng.toFixed(6)]);
+  function measureBar(g) { const ok = inside(g), s = g.type === 'point' ? '' : sizeHtml(g, work());
+    document.getElementById('pb-measure').innerHTML = s + (ok ? '' : `${s ? ' · ' : ''}<span style="color:var(--red-700);font-weight:600">⚠ Outside the GP boundary</span>`); return ok; }
+  function startAdjust() {
+    const w = work(), g = draft || (w && w.geom); if (!g) return; stopMode(false); mode = 'edit';
+    editLayer = shapeOf(g, '#ffb300').addTo(m);
+    editLayer.pm.enable({ snappable: true, allowSelfIntersection: false, removeVertexOn: 'contextmenu', draggable: true });
+    const cur = () => ({ type: g.type, coords: ptsOf(editLayer, g.type) });
+    const upd = (rec) => { const c = cur(); if (rec) history.push(c); const ok = measureBar(c); editLayer.setStyle({ color: ok ? '#ffb300' : '#d93025' }); document.getElementById('pb-undo').disabled = history.length < 2; };
+    editLayer.on('pm:markerdrag pm:drag', () => upd(false));
+    editLayer.on('pm:edit pm:vertexadded pm:vertexremoved pm:dragend', () => upd(true));
+    history = [cur()];
+    showBar(g.type === 'point' ? 'Drag the point to the correct place.' : 'Drag a corner to move it, drag an edge midpoint to add one, right-click a corner to delete it.', ['undo', 'done', 'cancel']);
+    upd(false); draw();
+  }
+  function startRedraw() {
+    const w = work(), g = draft || (w && w.geom); if (!g) return; stopMode(false); mode = 'draw';
+    const t = g.type, style = { color: '#ffb300', weight: 4, dashArray: '6 4', fillOpacity: .15 };
+    m.pm.enableDraw(t === 'point' ? 'CircleMarker' : t === 'line' ? 'Line' : 'Polygon', { snappable: true, snapDistance: 14, tooltips: false, finishOn: t === 'point' ? null : 'dblclick', allowSelfIntersection: false, templineStyle: style, hintlineStyle: { color: '#ffb300', dashArray: '4 4' }, pathOptions: style });
+    showBar(t === 'point' ? 'Click the map at the correct place.' : t === 'line' ? 'Click along the route. Double-click or press Enter to finish.' : 'Click each corner. Double-click or press Enter to finish.', t === 'point' ? ['cancel'] : ['undo', 'done', 'cancel']);
+    document.getElementById('pb-measure').innerHTML = t === 'point' ? '' : '<span class="muted">Add points to see the length or area</span>'; draw();
+  }
+  m.on('pm:drawstart', ({ workingLayer }) => { drawLayer = workingLayer;
+    workingLayer.on('pm:vertexadded', (e) => { const g = work().geom.type;
+      if (!inside({ type: 'point', coords: [e.latlng.lat, e.latlng.lng] })) { vgppToast('That point is outside the GP boundary'); const d = m.pm.Draw[g === 'line' ? 'Line' : 'Polygon']; d && d._removeLastVertex && d._removeLastVertex(); }
+      liveMeasure(); }); });
+  function liveMeasure(cursor) { if (mode !== 'draw' || !drawLayer || !work()) return; const t = work().geom.type; if (t === 'point') return;
+    const pts = drawLayer.getLatLngs().map(p => [p.lat, p.lng]); if (cursor) pts.push([cursor.lat, cursor.lng]);
+    if (pts.length >= (t === 'line' ? 2 : 3)) measureBar({ type: t, coords: pts }); }
+  m.on('mousemove', (e) => { if (mode === 'draw') liveMeasure(e.latlng); });
+  m.on('pm:create', ({ layer }) => { const t = work().geom.type, g = { type: t, coords: ptsOf(layer, t) }; m.removeLayer(layer);
+    if (!inside(g)) { vgppToast('Part of the work is outside the GP boundary. Draw it again inside the boundary.'); mode = null; startRedraw(); return; }
+    finishMode(g); });
+  function finishMode(g) { draft = g; stopMode(false); pick(sel); vgppToast('New location ready. Check the details and press Save correction.'); }
+  function stopMode() {
+    if (m.pm.globalDrawModeEnabled()) m.pm.disableDraw();
+    if (editLayer) { editLayer.pm.disable(); m.removeLayer(editLayer); editLayer = null; }
+    mode = null; drawLayer = null; history = []; bar.classList.remove('on'); document.getElementById('pb-measure').innerHTML = ''; if (R) draw();
+  }
+  document.getElementById('pb-cancel').onclick = () => stopMode();
+  document.getElementById('pb-undo').onclick = () => {
+    if (mode === 'draw') { const d = m.pm.Draw[work().geom.type === 'line' ? 'Line' : 'Polygon']; d && d._removeLastVertex && d._removeLastVertex(); liveMeasure(); return; }
+    if (mode === 'edit' && history.length > 1) { history.pop(); const g = history[history.length - 1]; editLayer.pm.disable();
+      if (g.type === 'point') editLayer.setLatLng(g.coords); else editLayer.setLatLngs(g.type === 'area' ? [g.coords] : g.coords);
+      editLayer.pm.enable({ snappable: true, allowSelfIntersection: false, removeVertexOn: 'contextmenu', draggable: true }); measureBar(g); document.getElementById('pb-undo').disabled = history.length < 2; }
+  };
+  document.getElementById('pb-done').onclick = () => {
+    if (mode === 'draw') { const t = work().geom.type, n = drawLayer ? drawLayer.getLatLngs().length : 0;
+      if (n < (t === 'line' ? 2 : 3)) { vgppToast(t === 'line' ? 'A line needs at least 2 points.' : 'An area needs at least 3 corners.'); return; }
+      m.pm.Draw[t === 'line' ? 'Line' : 'Polygon']._finishShape(); return; }
+    if (mode === 'edit') { const g = { type: work().geom.type, coords: ptsOf(editLayer, work().geom.type) };
+      if (!inside(g)) { vgppToast('Move the work inside the GP boundary first.'); return; }
+      if (g.type === 'area' && VGSIZE.area(g.coords) < 1) { vgppToast('The area is too small. Spread the corners out.'); return; }
+      finishMode(g); }
+  };
+  /* keys while correcting: Backspace / Delete / Ctrl+Z undo, Enter finishes, Esc cancels (not while typing in a box) */
+  document.addEventListener('keydown', (e) => {
+    if (!mode || e.altKey || e.metaKey) return;
+    const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || document.querySelector('dialog[open]')) return;
+    const click = (id) => { const b = document.getElementById(id); e.preventDefault(); if (b.style.display !== 'none' && !b.disabled) b.click(); };
+    if (e.key === 'Escape') click('pb-cancel');
+    else if (e.key === 'Enter' && !e.ctrlKey && !e.repeat) click('pb-done');
+    else if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey || (e.ctrlKey && (e.key === 'z' || e.key === 'Z'))) click('pb-undo');
+  });
+
+  async function saveCorrection() {
+    if (mode) { vgppToast('Finish or cancel the map change first (Enter or Esc).'); return; }
+    const local = document.getElementById('e-local').value.trim(); if (!local) { vgppToast('Enter the local name'); document.getElementById('e-local').focus(); return; }
+    const q = document.getElementById('e-qty').value, body = { local, qty: q === '' ? null : +q };
+    const g = draft; if (g) { if (g.type === 'point') { body.lat = g.coords[0]; body.lng = g.coords[1]; } else body[g.type] = g.coords; }
+    const done = sel;
+    try { R = await VG.api(`returns/${R.resolution.id}/${done}`, { method: 'PUT', json: body }); draft = null; }
+    catch (e) { vgppAlert(e.message || 'The correction could not be saved.', 'err'); return; }
+    /* move on to the next work still to correct */
+    const left = R.works.filter(w => w.status.state === 'returned');
+    if (left.length) { vgppToast(`Correction saved. ${left.length} more to correct.`); pick(left[0].no); }
+    else { vgppToast('Correction saved. All returned works are corrected: press Send corrections.'); sel = null; document.getElementById('edit').hidden = true; draw(); document.getElementById('send').focus(); }
+  }
+  async function proposeDrop() {
+    if (mode) { vgppToast('Finish or cancel the map change first (Enter or Esc).'); return; }
+    const reason = document.getElementById('e-drop').value.trim();
+    if (reason.length < 5) { vgppToast('Give the reason for dropping this work'); document.getElementById('e-drop').focus(); return; }
+    try { R = await VG.api(`returns/${R.resolution.id}/${sel}/drop`, { method: 'PUT', json: { reason } }); draft = null; }
+    catch (e) { vgppAlert(e.message || 'The proposal could not be saved.', 'err'); return; }
+    vgppToast('Drop proposal saved. Press Send corrections to send it for review.'); sel = null; document.getElementById('edit').hidden = true; draw();
+  }
+  document.getElementById('send').onclick = async () => {
+    const list = R.works.filter(w => w.status.state === 'correcting'), left = R.works.filter(w => w.status.state === 'returned').length;
+    if (!confirm(`Send ${list.length} corrected work${list.length > 1 ? 's' : ''} back for review?\n\n${list.map(w => `${w.no}. ${w.local || w.work}`).join('\n')}${left ? `\n\n${left} returned work${left > 1 ? 's are' : ' is'} not corrected yet and will stay here.` : ''}\n\nThe reviewer is notified and checks only these works.`)) return;
+    try { const out = await VG.api(`returns-send/${R.resolution.id}`, { method: 'POST' }); R = out; sel = null; draft = null; document.getElementById('edit').hidden = true; draw(); vgppToast('Corrections sent for review'); }
+    catch (e) { vgppAlert(e.message || 'The corrections could not be sent.', 'err'); }
+  };
+  load();
+</script>
+</body>
+</html>

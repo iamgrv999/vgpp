@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>District Dashboard | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  /* Layout and look of the client's wireframe dashboard: left sidebar, slim top bar, compact cards */
+  .wf { display: flex; min-height: calc(100vh - 200px); background: #f1f7fb; font-family: Arial, Helvetica, sans-serif; color: #36516a; border-top: 1px solid #e1edf4; }
+  .wf-side { width: 213px; flex: none; background: #f3f8fb; border-right: 1px solid #e1edf4; }
+  .wf-brand { display: flex; align-items: center; gap: 10px; height: 68px; padding: 0 16px; }
+  .wf-brand .lg { width: 31px; height: 31px; border-radius: 6px; background: #075b91; color: #fff; display: grid; place-items: center; font: 700 12px Arial; }
+  .wf-brand b { display: block; font-size: 12px; color: #3b5870; } .wf-brand small { display: block; margin-top: 3px; font-size: 10px; color: #94a9b8; }
+  .wf-nav { padding: 0 12px; display: grid; gap: 2px; }
+  .wf-nav button { display: flex; align-items: center; gap: 10px; height: 34px; width: 100%; border: 0; border-radius: 5px; background: none; padding: 0 11px; font: 600 12px Arial; color: #7b90a2; cursor: pointer; text-align: left; }
+  .wf-nav button:hover { background: #eaf5fc; } .wf-nav button.on { background: #eaf5fc; color: #176a9d; }
+  .wf-nav svg { width: 14px; height: 14px; flex: none; } .wf-nav .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wf-nav .c { border-radius: 999px; background: #fff0ed; color: #b64d37; font-size: 10px; padding: 0 6px; line-height: 16px; }
+  .wf-nav .c.b { background: #e8f5fc; color: #176a9d; }
+  .wf-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .wf-top { height: 52px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 18px; border-bottom: 1px solid #e5eef4; background: #fff; font-size: 11px; }
+  .wf-top .fy { font-weight: 700; color: #347aaa; } .wf-top .sync { color: #879db0; margin-left: 14px; }
+  .wf-in { padding: 13px 18px 18px; }
+  .wf-note { display: block; margin-bottom: 8px; border: 1px solid #b6d8e9; background: #eaf6fc; border-radius: 4px; padding: 8px 14px; font-size: 11px; font-weight: 700; color: #245d82; text-decoration: none; }
+  .wf-note:hover { background: #dff1fa; }
+  .wf-info { display: flex; gap: 8px; align-items: center; background: #e8f5fc; border-radius: 5px; padding: 8px 14px; font-size: 11px; color: #6e8a9f; }
+  .wf-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; margin-top: 16px; }
+  .wf-kpi { position: relative; min-height: 112px; border: 1px solid #dfeaf1; border-radius: 9px; background: #fff; padding: 20px 14px 12px; box-shadow: 0 1px 1px rgba(43,85,112,.08); }
+  .wf-kpi h2 { margin: 0; padding-right: 32px; font-size: 10px; line-height: 1.5; font-weight: 700; letter-spacing: 1px; color: #93a9ba; }
+  .wf-kpi .ic { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; background: #eaf5fc; color: #0b6da7; }
+  .wf-kpi .ic svg { width: 16px; height: 16px; } .wf-kpi.o .ic { background: #fff3e8; color: #f5822d; } .wf-kpi.g .ic { background: #eaf7ef; color: #229c69; } .wf-kpi.r .ic { background: #fff0ed; color: #d85a50; }
+  .wf-kpi .v { margin-top: 18px; font: 700 22px ui-monospace, Consolas, monospace; color: #234962; }
+  .wf-kpi .d { margin-top: 7px; font-size: 10px; color: #8399ac; }
+  .wf-card { margin-top: 16px; border: 1px solid #dfeaf1; border-radius: 9px; background: #fff; padding: 18px; box-shadow: 0 1px 1px rgba(43,85,112,.08); }
+  .wf-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; color: #91a7b9; text-transform: uppercase; }
+  .wf-card h3 { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: #365771; }
+  .wf-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  .wf-step { display: grid; grid-template-columns: 25px minmax(0,1fr) 70px; gap: 10px; align-items: center; margin-top: 12px; }
+  .wf-step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #e8f5fc; color: #2274a8; font-size: 11px; font-weight: 700; }
+  .wf-step .n.ok { background: #229c69; color: #fff; }
+  .wf-step .lb { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; } .wf-step .lb span { font-weight: 600; color: #476782; } .wf-step .lb b { font-family: ui-monospace, Consolas, monospace; color: #42617b; }
+  .wf-bar { margin-top: 5px; height: 5px; border-radius: 3px; background: #d6e6ef; overflow: hidden; } .wf-bar i { display: block; height: 100%; background: #08649a; border-radius: 3px; }
+  .wf-step a { font-size: 10px; text-align: right; color: #0b6094; }
+  .wf-alert { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; text-decoration: none; }
+  .wf-alert .ic { width: 28px; height: 28px; flex: none; border-radius: 6px; display: grid; place-items: center; }
+  .wf-alert .ic svg { width: 15px; height: 15px; }
+  .wf-alert .ic.p { background: #fff4e9; color: #ed982e; } .wf-alert .ic.r { background: #fff0ed; color: #d85a50; } .wf-alert .ic.g { background: #eaf8f0; color: #249a69; } .wf-alert .ic.b { background: #eaf5fc; color: #0b6da7; }
+  .wf-alert b { display: block; font-size: 12px; color: #4b6a83; } .wf-alert small { display: block; margin-top: 3px; font-size: 10px; color: #8ca1b4; }
+  .wf-tbl { border: 1px solid #dce8f0; border-radius: 8px; overflow: hidden; background: #fff; }
+  .wf-tbl .hd { background: #eaf5fb; border-bottom: 1px solid #dce8f0; padding: 12px 16px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .wf-tbl .hd h1 { margin: 0; font-size: 14px; color: #214b69; } .wf-tbl .hd p { margin: 4px 0 0; font-size: 11px; color: #7892a5; }
+  .wf-tbl table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .wf-tbl thead th { background: #073f65; color: #fff; text-align: left; padding: 10px 12px; font-weight: 700; white-space: nowrap; }
+  .wf-tbl td { padding: 10px 12px; border-bottom: 1px solid #e8eff4; vertical-align: top; }
+  .wf-tbl tr.ret td { background: #fffaf8; } .wf-tbl tr.sub td { background: #f8fbfd; }
+  .wf-tbl .empty { padding: 36px; text-align: center; color: #7892a5; }
+  .pill { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; border: 1px solid #dce8f0; background: #f4f6f9; color: #536b80; white-space: nowrap; }
+  .pill.approved, .pill.Submitted { background: #eaf8f0; border-color: #b5dcc1; color: #1b7a4b; }
+  .pill.pending_block, .pill.pending_district, .pill.Approved, .pill.Pending, .pill.Ready { background: #eaf5fc; border-color: #c4d4e8; color: #176a9d; }
+  .pill.returned, .pill.correcting { background: #fff4e9; border-color: #f0d49a; color: #b0681a; } .pill.rejected { background: #fff0ed; border-color: #efb9b5; color: #b64d37; }
+  .flow { display: inline-flex; gap: 3px; align-items: center; font-size: 10px; color: #8399ac; }
+  .flow span { padding: 1px 6px; border-radius: 3px; background: #eef2f6; } .flow span.at { background: #0b6094; color: #fff; } .flow span.ok { background: #eaf8f0; color: #1b7a4b; }
+  .wf-link { color: #0b6094; font-weight: 700; text-decoration: underline; cursor: pointer; background: none; border: 0; font-size: 11px; padding: 0; }
+  .pipe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
+  .pipe div { border: 1px solid #e0ecf2; border-radius: 9px; background: #f8fbfd; padding: 14px; text-align: center; }
+  .pipe b { display: block; font: 700 22px ui-monospace, Consolas, monospace; color: #146ea9; } .pipe small { display: block; margin-top: 6px; font-size: 10px; color: #7892a5; }
+  .pipe .o b { color: #ff812b; } .pipe .g b { color: #1a9b66; } .pipe .r b { color: #d85a50; }
+  @media (max-width: 1100px) { .wf-kpis { grid-template-columns: repeat(2, 1fr); } .wf-grid { grid-template-columns: 1fr; } .pipe { grid-template-columns: repeat(2, 1fr); } }
+
+  .wf-kpis.five { grid-template-columns: repeat(6, 1fr); }
+  .agerow { display: grid; grid-template-columns: 90px 1fr 30px; gap: 10px; align-items: center; padding: 5px 0; font-size: 11px; }
+  .agerow .bar { height: 8px; border-radius: 3px; background: #e6eaf0; overflow: hidden; } .agerow .bar span { display: block; height: 100%; }
+  .wf-filter { display: flex; gap: 8px; } .wf-filter .input { height: 28px; font-size: 11px; }
+</style>
+</head>
+<body data-shell="app" data-role="district" data-nav="dashboard">
+<main id="main">
+  <div class="wf">
+    <aside class="wf-side" aria-label="Dashboard navigation">
+      <div class="wf-brand"><span class="lg">VG</span><div><b id="unit-name">District</b><small>Approval workspace</small></div></div>
+      <nav class="wf-nav" aria-label="Dashboard sections">
+        <button type="button" data-sec="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="t">Overview</span></button>
+        <button type="button" data-sec="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><path d="M7 6.5 17 11M7 17.5 17 13"/></svg><span class="t">Approval Pipeline</span><span class="c b" id="n-queue" hidden></span></button>
+        <button type="button" data-sec="gps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-5.7 7-12a7 7 0 1 0-14 0c0 6.3 7 12 7 12Z"/><circle cx="12" cy="9" r="2"/></svg><span class="t">Gram Panchayats</span></button>
+        <button type="button" data-sec="resolutions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span class="t">My Resolutions</span><span class="c b" id="n-res" hidden></span></button>
+        <button type="button" data-sec="returned"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg><span class="t">Returned / rejected works</span><span class="c" id="n-ret" hidden></span></button>
+      </nav>
+    </aside>
+    <div class="wf-body">
+      <div class="wf-top"><div><span class="fy" id="fy">FY 2027–28</span><span class="sync" id="sync"></span></div><div style="display:flex;gap:6px"><a class="btn outline sm" href="data-sources.html">Data sources</a><a class="btn sm" href="block-select.html">Start planning →</a></div></div>
+      <div class="wf-in">
+        <div id="notes"></div>
+        <section data-panel="overview">
+          <div class="wf-info"><b style="color:#3b5d77">District:</b>&nbsp;works forwarded by the Blocks, your own resolutions, and the works you returned or rejected.</div>
+          <div class="wf-kpis five" id="kpis"></div>
+          <div class="wf-grid">
+            <div class="wf-card"><div class="wf-eyebrow">Waiting for your review</div><h3 id="wait-n">Plans</h3>
+              <div class="wf-tbl" style="margin-top:10px;border:0"><table><thead><tr><th>Gram Panchayat</th><th>Submitted</th><th style="text-align:right">Works</th><th></th></tr></thead><tbody id="wait"></tbody></table></div></div>
+            <div class="wf-card"><div class="wf-eyebrow">Queue health</div><h3>Plans waiting · age</h3><div id="ages" style="margin-top:8px"></div></div>
+          </div>
+        </section>
+        <section data-panel="queue" hidden>
+          <div class="wf-card" style="margin-top:0"><div class="wf-eyebrow">Three-tier workflow</div><h3>Gram Panchayat → Block → District</h3><div class="pipe" id="pipe"></div></div>
+          <div class="wf-tbl" style="margin-top:16px"><div class="hd"><div><h1>Submitted plans</h1><p>Gram Sabha resolutions in your area, most waiting first</p></div></div>
+            <table><thead><tr><th>Gram Panchayat</th><th>Submitted</th><th>Status</th><th style="text-align:right">Works waiting</th><th></th></tr></thead><tbody id="queue-rows"></tbody></table></div>
+        </section>
+        <section data-panel="gps" hidden>
+          <div class="wf-tbl"><div class="hd"><div><h1>Gram Panchayats</h1><p>Planning and approval status of every Panchayat</p></div>
+            <div class="wf-filter"><input class="input" id="q" placeholder="Search Panchayat or code"><select class="input" id="st"><option value="">All statuses</option><option value="waiting">Waiting for you</option><option value="with_gp">With the GP</option><option value="done">Reviewed</option><option value="planning">Planning</option><option value="not_started">Not started</option></select></div></div>
+            <table><thead><tr><th>Code</th><th>Gram Panchayat</th><th style="text-align:right">Annual works</th><th>Status</th><th></th></tr></thead><tbody id="all"></tbody></table></div>
+        </section>
+        <section data-panel="resolutions" hidden>
+          <div class="wf-tbl"><div class="hd"><div><h1>My Resolutions</h1><p>Your own District Panchayat resolutions</p></div><a class="btn sm" href="approval.html?level=district">District Panchayat approval →</a></div>
+            <table><thead><tr><th>Plan ID</th><th>FY</th><th>Status</th><th>Approved</th><th>Submitted</th><th></th></tr></thead><tbody id="res-rows"></tbody></table></div>
+        </section>
+        <section data-panel="returned" hidden>
+          <div class="wf-tbl"><div class="hd"><div><h1>Returned / rejected works</h1><p>Works you returned or rejected on Gram Sabha resolutions, and where they stand now. You can only return, reject or approve; the Panchayat corrects returned works.</p></div></div>
+            <table><thead><tr><th>Gram Panchayat</th><th>Work</th><th>Decision</th><th>Reason</th><th>Now</th><th></th></tr></thead><tbody id="ret-rows"></tbody></table></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/review-dash.js"></script>
+</body>
+</html>

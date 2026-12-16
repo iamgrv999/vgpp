@@ -1,0 +1,31 @@
+{
+    "Data": [
+        {
+            "workCategory": "Anganwadi/Other Rural Infrastructure",
+            "catShortName": "AV",
+            "categoryId": "17",
+            "subCategoryId": "17011",
+            "subCategory": "Repr MainT of Cmpnd wall for govt schools ",
+            "shapeType": "Line",
+            "permissibleWork": "Repair & Maintenance of Compound Wall for Government School for Community",
+            "majorCategoryName": "Rural Infrastructure",
+            "majorCategoryId": "D",
+            "majorHeadName": "School play field & Compound wall",
+            "beneficiaryType": "Community",
+            "activityType": "Repair & Maintenance",
+            "workType": "Govt. School Compound wall",
+            "vbgMasterCategory": "Category 2 - Core Rural Infrastructure",
+            "vbgSubCategory": "(iii) construction of school infrastructure, including kitchen sheds, additional classrooms, laboratories, compound walls and playgrounds",
+            "vbgWorkType": "Govt. School Compound wall",
+            "vbgramgWorks": "Repair & Maintenance of Compound Wall for Government School for Community",
+            "minUnit": "1",
+            "maxUnit": "375",
+            "rateRs": "2000",
+            "unitExtentLengthEach": "Meters",
+            "unitDescription": "Length Covered",
+            "expenditureLimit": "7.5"
+        }
+    ],
+    "status": "True",
+    "message": null
+}

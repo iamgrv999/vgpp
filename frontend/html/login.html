@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in | VGPP – Department of Rural Development</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .auth { display: grid; grid-template-columns: 1fr 440px; gap: 0; max-width: 1060px; margin: 36px auto; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .auth .side { position: relative; min-height: 520px; }
+  .auth .side .img-slot { position: absolute; inset: 0; border: 0; border-radius: 0; }
+  .auth .side .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 26px; background: linear-gradient(transparent, rgba(10,31,56,.88)); color: #fff; }
+  .auth .side .cap h2 { margin: 0 0 4px; font-size: 1.2rem; }
+  .auth .side .cap p { margin: 0; font-size: .86rem; color: #dbe5f1; max-width: 460px; }
+  .auth .form { padding: 30px 34px; border-left: 1px solid var(--line); }
+  .auth h1 { font-size: 1.3rem; margin: 0; color: var(--navy-900); }
+  .auth .sub { color: var(--muted); font-size: .86rem; margin: 2px 0 20px; }
+  .captcha { display: flex; gap: 8px; align-items: center; }
+  .captcha .q { flex: none; width: 110px; height: 38px; display: grid; place-items: center; border: 1px solid #b9c3cf; border-radius: var(--radius); background: #f4f6f9; font: 700 1.05rem "Courier New", monospace; letter-spacing: 3px; color: var(--navy-900); user-select: none; }
+  .roles-demo { margin-top: 18px; font-size: .8rem; }
+  .roles-demo a { margin-right: 10px; }
+  @media (max-width: 900px) { .auth { grid-template-columns: 1fr; margin: 16px; } .auth .side { min-height: 220px; } .auth .form { border-left: 0; } }
+</style>
+</head>
+<body data-shell="public">
+<main id="main" class="wrap">
+  <div class="auth">
+    <div class="side">
+      <div class="img-slot" data-img="login-gram-sabha.jpg" data-alt="Gram Sabha meeting in a village"><span>Image slot · login-gram-sabha.jpg<br>(prompt 2 in IMAGE_PROMPTS.md)</span></div>
+      <div class="cap"><h2>Plan with the Gram Sabha, on the map</h2><p>Sign in with your VGPP account. Panchayat, Block and District users see only the area assigned to them.</p></div>
+    </div>
+    <form class="form" id="login-form" novalidate>
+      <h1>Sign in</h1>
+      <p class="sub">Central Authentication Service (CAS)</p>
+      <div class="field"><label for="u">Username <span class="req">*</span></label><input id="u" class="input" value="sureli_planner" autocomplete="username"></div>
+      <div class="field"><label for="p">Password <span class="req">*</span></label><input id="p" class="input" type="password" value="demo-password" autocomplete="current-password"><a href="#" class="small" style="justify-self:end">Forgot password?</a></div>
+      <div class="field"><label for="c">Security check <span class="req">*</span></label>
+        <div class="captcha"><span class="q" aria-label="What is 4 plus 8">4 + 8 =</span><input id="c" class="input" inputmode="numeric" placeholder="Answer" value="12"><button type="button" class="btn outline sm" title="New question" aria-label="New question">↻</button></div>
+      </div>
+      <div class="field"><span class="hint">Demo accounts (password <code>demo-password</code> unless changed on the server):
+        <a href="#" data-u="sureli_planner">sureli_planner</a> (Panchayat Planner, Sureli) ·
+        <a href="#" data-u="kanker_block">kanker_block</a> (Block Approver, Kanker) ·
+        <a href="#" data-u="kanker_district">kanker_district</a> (District Authority). The role and area come from the account.</span></div>
+      <div class="notice err" id="login-err" role="alert" hidden style="margin-bottom:12px"><div></div></div>
+      <button class="btn go" style="width:100%;height:40px" type="submit" id="login-btn">Sign in</button>
+      <div class="notice info" style="margin-top:16px"><div>Bhuvan credentials are not linked to this application. New accounts need approval from the system administrator before planning access is given. <a href="#">Request access</a></div></div>
+    </form>
+  </div>
+</main>
+<script src="assets/js/shell.js"></script>
+<script>
+  const HOME = { gp: 'dashboard.html', block: 'block-dashboard.html', district: 'district-dashboard.html', mord: 'overview.html', state: 'overview.html', ministry: 'overview.html', sysadmin: 'admin-users.html' };
+  document.querySelectorAll('[data-u]').forEach(a => a.onclick = (e) => { e.preventDefault(); document.getElementById('u').value = a.dataset.u; document.getElementById('p').focus(); });
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('login-err'), btn = document.getElementById('login-btn');
+    const show = (m) => { err.hidden = false; err.querySelector('div').textContent = m; };
+    err.hidden = true;
+    if (document.getElementById('c').value.trim() !== '12') return show('The answer to the security check is not correct.');
+    btn.disabled = true; btn.textContent = 'Signing in…';
+    try {
+      const me = await VG.api('auth/login', { method: 'POST', json: { username: document.getElementById('u').value, password: document.getElementById('p').value } });
+      sessionStorage.setItem('vgpp.user', JSON.stringify(me));
+      const next = new URLSearchParams(location.search).get('next');
+      location.href = next && /^[\w-]+\.html(\?[\w=&-]*)?$/.test(next) ? next : HOME[me.role] || 'index.html';
+    } catch (x) {
+      show(x.status === 0 ? 'The VGPP server could not be reached. Please try again.' : x.message);
+      btn.disabled = false; btn.textContent = 'Sign in';
+    }
+  });
+</script>
+</body>
+</html>

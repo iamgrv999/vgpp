@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gram Sabha Resolution Approval | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+<link rel="stylesheet" href="assets/css/resolution.css">
+<style>
+  /* Approval process: View -> Approve -> Print -> Upload (spec "VGPP - Gram Sabha Approval Process Workflow" v0.1) */
+  .ap { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+  .ap-grid { display: grid; grid-template-columns: minmax(460px, 5fr) 7fr; gap: 14px; height: calc(100vh - 340px); min-height: 520px; }
+  .ap-grid > .card { display: flex; flex-direction: column; min-height: 0; }
+  .ap-head { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--line-2); background: var(--navy-50); flex: none; }
+  .ap-head h2 { margin: 0; font-size: .84rem; letter-spacing: .5px; color: var(--navy-900); }
+  .ap-head h2::before { content: "●"; color: var(--navy-700); margin-right: 8px; font-size: .8rem; vertical-align: 1px; }
+  .ap-head .rid { font-size: .82rem; color: var(--ink-2); }
+  .ap-head .mode { margin-left: auto; font: 600 .8rem var(--font); letter-spacing: .6px; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 1px 8px; background: #fff; }
+  /* M-2 counters: two rows of three */
+  .ap-counters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line-2); flex: none; }
+  .ap-counters button { border: 1px solid var(--line); background: #fff; border-radius: var(--radius); padding: 6px 10px; display: flex; align-items: baseline; gap: 8px; cursor: pointer; font: 600 .8rem var(--font); color: var(--ink-2); }
+  .ap-counters button b { font-size: 1.15rem; color: var(--navy-900); font-variant-numeric: tabular-nums; }
+  .ap-counters button:hover { background: var(--navy-50); }
+  .ap-counters button[aria-pressed="true"] { background: var(--navy-700); border-color: var(--navy-700); color: #fff; box-shadow: 0 0 0 2px var(--navy-100); }
+  .ap-counters button[aria-pressed="true"] b { color: #fff; }
+  .ap-tbl { flex: 1; }
+  .ap-tbl .tbl th { background: var(--navy-800); color: #fff; }
+  .ap-tbl tr.sel td { background: var(--saffron-50); }
+  .ap-tbl tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--saffron-500); }
+  .acts { white-space: nowrap; }
+  .ic { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--navy-700); display: inline-grid; place-items: center; cursor: pointer; margin-right: 3px; }
+  .ic:hover:not([disabled]) { background: var(--navy-50); }
+  .ic[disabled] { color: #b4bcc8; background: #f5f6f8; cursor: not-allowed; }
+  .ic.del:not([disabled]) { color: var(--red-700); }
+  /* status labels: text always visible; colour only supports it */
+  .st { display: inline-block; font: 600 .8rem var(--font); padding: 2px 9px; border-radius: 10px; border: 1px solid; cursor: help; }
+  .st-Draft { color: #5b3a8f; background: #f1ecf8; border-color: #d6c8ec; }
+  .st-Approved { color: var(--navy-700); background: var(--navy-50); border-color: #c4d4e8; }
+  .st-Pending { color: var(--amber-700); background: var(--amber-50); border-color: #f0d49a; }
+  .st-Ready { color: #0b6b6b; background: #e3f5f4; border-color: #a9dcd8; }
+  .st-Submitted { color: var(--green-700); background: var(--green-50); border-color: #b5dcc1; }
+  /* right pane */
+  .ap-body { flex: 1; overflow: auto; background: #e9edf2; position: relative; }
+  .ap-empty { height: 100%; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 24px; background: #fff; }
+  .ap-empty .ring { width: 64px; height: 64px; border-radius: 50%; border: 2px dashed #b7c2cf; display: grid; place-items: center; margin: 0 auto 12px; color: var(--navy-700); }
+  .ap-empty b { display: block; color: var(--ink-2); margin-bottom: 4px; }
+  .ap-docs { padding: 16px 0; }
+  .ap-docs .zoom { width: max-content; margin: 0 auto; }
+  .spin { width: 16px; height: 16px; border: 2px solid #c4d4e8; border-top-color: var(--navy-700); border-radius: 50%; display: inline-block; animation: sp 0.8s linear infinite; vertical-align: -3px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .subtabs { display: flex; gap: 6px; padding: 10px 14px; background: #fff; border-bottom: 1px solid var(--line-2); position: sticky; top: 0; z-index: 2; }
+  .subtabs button { border: 1px solid var(--line); background: #fff; border-radius: var(--radius); padding: 5px 12px; font: 600 .8rem var(--font); color: var(--ink-2); cursor: pointer; }
+  .subtabs button[aria-selected="true"] { background: var(--navy-700); border-color: var(--navy-700); color: #fff; }
+  .pdf-frame { width: 100%; height: calc(100% - 4px); min-height: 480px; border: 0; background: #fff; display: block; }
+  /* upload */
+  .up { background: #fff; min-height: 100%; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .drop { border: 2px dashed #9fb3c8; border-radius: 6px; background: #f4f8fc; padding: 34px 20px; text-align: center; transition: background .12s, border-color .12s; }
+  .drop.hl { border-color: var(--navy-700); background: #e3edf8; }
+  .drop .big { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 10px; background: #fff; border: 1px solid #c4d4e8; color: var(--saffron-600); }
+  .drop .big .icon { width: 22px; height: 22px; }
+  .drop h3 { margin: 0 0 4px; font-size: 1rem; color: var(--navy-900); }
+  .drop p { margin: 0 0 12px; color: var(--muted); font-size: .84rem; }
+  .fd { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; font-size: .85rem; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
+  .fd dt { color: var(--muted); } .fd dd { margin: 0; font-weight: 500; word-break: break-all; }
+  .fd.bad { border-color: #efb9b5; background: var(--red-50); }
+  .fd.wait { border-color: #c4d4e8; background: var(--navy-50); }
+  .acc-bar { display: flex; align-items: center; gap: 12px; border: 1px solid #b5dcc1; background: var(--green-50); border-radius: var(--radius); padding: 10px 14px; }
+  .acc-bar .t { flex: 1; font-size: .85rem; } .acc-bar .t b { color: var(--green-700); display: block; font-size: .82rem; letter-spacing: .4px; }
+  .acc-prev { flex: 1; min-height: 420px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  /* M-10 / M-11..M-14 bottom action area */
+  .ap-actions { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; position: sticky; bottom: 0; z-index: 5; }
+  .ap-status { flex: 1; font-size: .86rem; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
+  .ap-status .dotc { width: 9px; height: 9px; border-radius: 50%; background: #b7c2cf; flex: none; }
+  .ap-btns { display: flex; gap: 8px; }
+  /* Map and A0 map sheet tabs (as in the original wireframe) */
+  .ap-body.flexcol { display: flex; flex-direction: column; overflow: hidden; }
+  .ap-mapwrap { position: relative; flex: 1; min-height: 360px; background: #fff; }
+  .ap-mapwrap .map { position: absolute; inset: 0; min-height: 0; border-radius: 0; }
+  .ap-mapwrap .ov { position: absolute; z-index: 800; }
+  .ap-a0 { padding: 14px; display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; background: #fff; }
+  .ap-a0 .frame { flex: 1; min-height: 420px; border: 1px solid var(--line); border-radius: var(--radius); background: #e9edf2; overflow: hidden; }
+  .ap-a0 iframe { width: 100%; height: 100%; border: 0; display: block; }
+  body.focus .ap-grid { flex: 1 1 auto; height: auto; min-height: 380px; }
+  body.focus .ap { padding-bottom: 10px; }
+  body.focus .ap-actions { position: static; flex: none; }
+  #print-root { display: none; }
+  @media (max-width: 1100px) { .ap-grid { grid-template-columns: 1fr; height: auto; } .ap-grid > .card { min-height: 520px; } }
+  @media print {
+    @page { size: A4 portrait; margin: 12mm; }
+    body { background: #fff !important; }
+    body > *:not(#print-root) { display: none !important; }
+    #print-root { display: block !important; }
+    #print-root .rsheet { width: 186mm; height: 273mm; padding: 0; margin: 0; border: 0; box-shadow: none; break-after: page; page-break-after: always; }
+    #print-root .rsheet:last-child { break-after: auto; page-break-after: auto; }
+    #print-root .rsheet.draft::after { display: none; }
+  }
+  tr.who td { padding-top: 0 !important; border-top: 0 !important; }
+</style>
+</head>
+<body data-shell="app" data-role="gp" data-nav="resolutions" data-approval="1">
+<main id="main" class="page ap">
+  <div class="ap-grid">
+    <section class="card" aria-labelledby="m1">
+      <div class="ap-head"><h2 id="m1">GRAM SABHA RESOLUTION FOR APPROVAL</h2></div>
+      <div class="ap-counters" id="counters" role="group" aria-label="Filter resolutions by status"></div>
+      <div class="tbl-wrap ap-tbl"><table class="tbl" aria-describedby="m1"><thead><tr><th style="width:36px">#</th><th>Plan ID</th><th id="col-unit">Gram Panchayat</th><th>Financial Year</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+    <section class="card" aria-labelledby="m8">
+      <div class="ap-head"><h2 id="m8">GRAM SABHA RESOLUTION</h2><span class="rid" id="m8-id"></span><span class="mode" id="m8-mode" hidden></span></div>
+      <div class="ap-body" id="pane" tabindex="-1"></div>
+    </section>
+  </div>
+  <div class="ap-actions"><div class="ap-status" id="m10" role="status"></div><div class="ap-btns" id="btns"></div></div>
+</main>
+<div id="print-root"></div>
+<input type="file" id="file-in" accept="application/pdf,.pdf" hidden>
+
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/resolution-doc.js"></script>
+<script src="assets/js/resolution-map.js"></script>
+<script>
+(function () {
+  const P = new URLSearchParams(location.search);
+  const LEVEL = ['block', 'district'].includes(P.get('level')) ? P.get('level') : 'gp';
+  const NOUN = LEVEL === 'gp' ? 'Gram Sabha' : 'Block Panchayat';  // shown as District Panchayat for a District (shell.js)
+  const TITLE = `${NOUN.toUpperCase()} RESOLUTION`;
+  const STEP5 = 'step5-resolution.html';
+  const MAX = 20000000;
+  const MSG = {
+    multiple: 'Select one PDF containing all resolution pages.', type: 'Only PDF files are accepted.', size: 'The PDF must not exceed 20 MB.',
+    service: 'Document could not be uploaded or verified. Please try again.',
+  };
+  const TIP = {
+    Draft: 'Not approved. Open the resolution to review and approve it.',
+    Approved: 'Approved. Open Print to print the resolution with QR codes.',
+    Pending: 'Awaiting upload of the signed, scanned resolution.',
+    Ready: 'Upload verified. Ready for final submission.',
+    Submitted: 'Submitted and locked. Changes and deletion are unavailable.',
+  };
+  const STATUS_MSG = {
+    Draft: 'Draft · Review the resolution and its work lists, then approve.',
+    Approved: 'Approved · Print the resolution with its QR codes, then upload the signed copy.',
+    Pending: 'Pending · Upload one PDF of the signed, scanned resolution with all pages.',
+    Ready: 'Ready · The signed copy is verified. Submit the resolution.',
+    Submitted: 'Submitted · The resolution and its Annual Action Plan are locked.',
+  };
+  const BUSY_MSG = { load: 'Loading resolution…', approve: 'Approving resolution…', print: 'Preparing resolution for printing…', upload: 'Uploading and verifying document…',
+    submit: 'Submitting resolution…', delete: 'Deleting resolution…', remove: 'Removing uploaded file…' };
+  const COUNTERS = ['All', 'Draft', 'Approved', 'Pending', 'Ready', 'Submitted'];
+  const STORE = 'vgpp.appr.' + LEVEL;
+  const $ = (id) => document.getElementById(id);
+  const esc = RESDOC.esc;
+  const fmtSize = (b) => b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+
+  document.title = `${NOUN} Resolution Approval | VGPP`;
+  $('m1').textContent = `${TITLE} FOR APPROVAL`; $('m8').textContent = TITLE;
+  if (LEVEL !== 'gp') $('col-unit').textContent = 'Gram Panchayat';
+
+  let list = [], counts = {}, canWrite = false, filter = 'All', sel = null, detail = null, screen = null, busy = null, upFile = null, emptyMsg = 'start', subTab = 'signed';
+  const saved = () => { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { return {}; } };
+  const remember = (id) => { const s = saved(); s.opened = [...new Set([...(s.opened || []), id])]; s.last = id; localStorage.setItem(STORE, JSON.stringify(s)); };
+  const forget = (id) => { const s = saved(); s.opened = (s.opened || []).filter(x => x !== id); if (s.last === id) delete s.last; localStorage.setItem(STORE, JSON.stringify(s)); };
+  const row = (id) => list.find(r => r.id === id);
+  const shown = () => list.filter(r => filter === 'All' || r.status === filter);
+
+  async function loadList() {
+    const d = await VG.api(`resolutions?level=${LEVEL}`);
+    list = d.items; counts = d.counts; canWrite = d.can_write;
+  }
+
+  /* ---------------- left pane: M-2 counters, M-3 table, M-4..M-7 row controls ---------------- */
+  /* who approved and submitted the resolution, and where its works stand with the Block and District */
+  function whoLine(r) {
+    const bits = [];
+    if (r.approved_at) bits.push(`Approved${r.approved_by ? ' by ' + esc(r.approved_by) : ''} · ${esc(r.approved_at)}`);
+    if (r.submitted_at) bits.push(`Submitted${r.submitted_by ? ' by ' + esc(r.submitted_by) : ''} · ${esc(r.submitted_at)}`);
+    const rv = r.reviews || {}, c = rv.counts || {};
+    if (r.status === 'Submitted') {
+      bits.push(rv.block && rv.block.final ? `Block: ${esc(rv.block.final)}${rv.block.by ? ' (' + esc(rv.block.by) + ')' : ''}` : r.level === 'block' ? '' : 'Block: review pending');
+      if (r.level === 'block' && !(rv.district && rv.district.final)) bits.push('District: review pending');
+      if (rv.district && rv.district.final) bits.push(`District: ${esc(rv.district.final)}${rv.district.by ? ' (' + esc(rv.district.by) + ')' : ''}`);
+      else if (c.pending_district) bits.push(`District: ${c.pending_district} work${c.pending_district > 1 ? 's' : ''} pending`);
+      const ret = (c.returned || 0) + (c.correcting || 0); if (ret) bits.push(`<a href="returned.html?res=${r.id}&gp=${r.unit_code}">${ret} returned work${ret > 1 ? 's' : ''} to correct</a>`);
+    }
+    return bits.length ? `<div class="small muted" style="line-height:1.5">${bits.filter(Boolean).join(' · ')}</div>` : '';
+  }
+  /* where the signed-in account is: "<block> block · <district> district" and so on */
+  const AREA = (() => { let c = []; try { c = JSON.parse(sessionStorage.getItem('vgpp.user') || 'null').crumbs || []; } catch (e) { /* signed out */ }
+    return LEVEL === 'district' ? ['District Panchayat', c[0]].filter(Boolean).join(' · ') : LEVEL === 'block' ? ['Block Panchayat', c[1] && `${c[1]} district`].filter(Boolean).join(' · ')
+      : [c[2] && `${c[2]} block`, c[1] && `${c[1]} district`].filter(Boolean).join(' · '); })();
+
+  function drawLeft() {
+    $('counters').innerHTML = COUNTERS.map(k => `<button type="button" data-f="${k}" aria-pressed="${filter === k}"><b>${counts[k] || 0}</b>${k}</button>`).join('');
+    const rows = shown();
+    $('rows').innerHTML = rows.map((r, i) => {
+      const s = r.status, dis = (on) => (on && canWrite && !busy ? '' : 'disabled');
+      return `<tr class="${r.id === sel ? 'sel' : ''}" data-id="${r.id}">
+        <td class="muted">${i + 1}</td><td><b>${esc(r.res_id)}</b></td>
+        <td>${esc(r.unit_name)}<div class="small muted">${esc(AREA)}</div></td>
+        <td>${esc(r.fy_display)}</td>
+        <td><span class="st st-${s}" tabindex="0" data-tip="${TIP[s]}" aria-label="Status ${s}: ${TIP[s]}">${s}</span></td>
+        <td class="acts">
+          <button type="button" class="ic" data-act="view" data-tip="View resolution" aria-label="View resolution ${esc(r.res_id)}" ${busy ? 'disabled' : ''}>${ICON.eye}</button>
+          <button type="button" class="ic" data-act="print" data-tip="Print resolution" aria-label="Print resolution ${esc(r.res_id)}" ${dis(s !== 'Draft')}>${ICON.print}</button>
+          <button type="button" class="ic" data-act="upload" data-tip="Upload signed resolution" aria-label="Upload signed resolution ${esc(r.res_id)}" ${dis(s === 'Pending' || s === 'Ready')}>${ICON.upload}</button>
+          <button type="button" class="ic del" data-act="delete" data-tip="Delete resolution" aria-label="Delete resolution ${esc(r.res_id)}" ${dis(s === 'Approved' || s === 'Pending' || s === 'Ready')}>${ICON.trash}</button>
+        </td></tr>${whoLine(r) ? `<tr class="who ${r.id === sel ? 'sel' : ''}" data-id="${r.id}"><td></td><td colspan="5">${whoLine(r)}</td></tr>` : ''}`;
+    }).join('') || '<tr><td colspan="6" class="empty"><b>No resolutions found.</b></td></tr>';
+  }
+
+  /* ---------------- right pane: M-8 heading, M-9 document, M-15..M-19 upload ---------------- */
+  function fitDocs() {
+    const z = document.querySelector('.ap-docs .zoom'); if (!z) return;
+    z.style.zoom = 1;
+    const w = $('pane').clientWidth - 28, sheet = z.querySelector('.rsheet');
+    if (sheet) z.style.zoom = Math.min(1, w / sheet.offsetWidth).toFixed(3);
+  }
+  const docsHtml = (d) => `<div class="ap-docs"><div class="zoom">${RESDOC.pages(d.document, d.qr)}</div></div>`;
+  const pdfUrl = (id) => `${window.VGPP_API}resolutions/${id}/document`;
+
+  function uploadHtml(d) {
+    const accepted = d.status === 'Ready' && d.doc;
+    const working = busy === 'upload' || busy === 'remove';
+    const details = upFile ? `<dl class="fd ${upFile.state === 'rejected' ? 'bad' : 'wait'}" aria-live="polite">
+        <dt>${upFile.state === 'rejected' ? 'Rejected file' : 'Selected file'}</dt><dd>${esc(upFile.name)}</dd>
+        <dt>Size</dt><dd>${fmtSize(upFile.size)}</dd>
+        <dt>Result</dt><dd>${upFile.state === 'rejected' ? esc(upFile.msg) : '<span class="spin"></span> Uploading and verifying document…'}</dd></dl>` : '';
+    if (accepted) {
+      return `<div class="up"><div class="acc-bar"><div class="t"><b>VERIFIED SIGNED PDF</b>${esc(d.doc.name)} · ${fmtSize(d.doc.size)} · ${d.doc.pages} page${d.doc.pages > 1 ? 's' : ''} · Verification successful</div>
+          <button type="button" class="btn outline sm" data-act="change" ${working || busy ? 'disabled' : ''}>Change file</button>
+          <button type="button" class="btn danger sm" data-act="remove" ${working || busy ? 'disabled' : ''}>Remove file</button></div>
+        ${details}
+        <div class="acc-prev"><iframe class="pdf-frame" title="Accepted signed resolution" src="${pdfUrl(d.id)}#view=FitH"></iframe></div></div>`;
+    }
+    return `<div class="up"><div class="drop" id="drop">
+        <div class="big">${ICON.upload}</div><h3>Drag and drop your PDF here</h3>
+        <p>Upload one PDF containing all pages of the signed, scanned resolution. Maximum file size: 20 MB.</p>
+        <button type="button" class="btn" data-act="browse" ${working ? 'disabled' : ''}>Browse files</button>
+        <p class="small" style="margin:10px 0 0">Every page must show its QR code. Pages must be in printed order (${d.page_count} page${d.page_count > 1 ? 's' : ''}).</p></div>
+      ${details || '<p class="small muted" style="margin:0">No document has been uploaded for this resolution yet.</p>'}</div>`;
+  }
+
+  function drawRight() {
+    const d = detail;
+    $('m8-id').textContent = d ? `${d.res_id} · FY ${d.fy_display}` : '';
+    const mode = $('m8-mode');
+    mode.hidden = !d || !screen; mode.textContent = { review: d && d.status === 'Draft' ? 'APPROVE' : 'VIEW', print: 'PRINT', upload: 'UPLOAD' }[screen] || '';
+    const pane = $('pane'); pane.classList.remove('flexcol');
+    if (busy === 'load') { pane.innerHTML = `<div class="ap-empty"><div><span class="spin"></span> Loading resolution…</div></div>`; return; }
+    if (!d || !screen) {
+      pane.innerHTML = `<div class="ap-empty"><div><div class="ring">${ICON.doc}</div>${emptyMsg === 'filter'
+        ? '<b>Select a resolution using the View button to display its details.</b>'
+        : `<b>Click View (${ICON.eye.replace('class="icon"', 'class="icon" style="vertical-align:-3px;width:14px;height:14px"')}) to review the ${NOUN} Resolution.</b>`}</div></div>`;
+      return;
+    }
+    if (screen === 'upload') { pane.innerHTML = uploadHtml(d); bindDrop(); return; }
+    /* View and Print show three tabs, as in the original wireframe: the resolution, its Map and the A0 map sheet. */
+    const submitted = screen === 'review' && d.status === 'Submitted';
+    const docTabs = submitted ? [['signed', 'Submitted signed document'], ['approved', 'Approved resolution']] : [['doc', 'Resolution']];
+    if (!submitted && (subTab === 'signed' || subTab === 'approved')) subTab = 'doc';
+    if (submitted && subTab === 'doc') subTab = 'signed';
+    const tabs = `<div class="subtabs" role="tablist">${[...docTabs, ['map', 'Map'], ['a0', 'A0 map sheet']].map(([k, l]) =>
+      `<button type="button" role="tab" data-sub="${k}" aria-selected="${subTab === k}">${l}</button>`).join('')}</div>`;
+    if (subTab === 'map') { pane.classList.add('flexcol'); pane.innerHTML = tabs + mapHtml(d); initMap(d); return; }
+    if (subTab === 'a0') { pane.classList.add('flexcol'); pane.innerHTML = tabs + a0Html(d); return; }
+    if (submitted && subTab === 'signed' && d.doc) { pane.innerHTML = tabs + `<iframe class="pdf-frame" title="Submitted signed resolution" src="${pdfUrl(d.id)}#view=FitH"></iframe>`; return; }
+    pane.innerHTML = tabs + docsHtml(d);  // Draft: current Annual Action Plan, no QR. Otherwise: approved snapshot with QR codes.
+    fitDocs();
+  }
+
+  /* ---------------- Map tab and A0 map sheet ---------------- */
+  let apMap = null, mapShow = 'all';
+  function mapHtml(d) {
+    const w = VGResMap.works(d.document), n = w.filter(r => r.geom).length;
+    return `<div class="ap-mapwrap"><div id="ap-map" class="map" role="application" aria-label="Map of the works in this resolution"></div>
+      <div class="ov seg" style="top:10px;right:10px" role="group" aria-label="Works shown">${[['all', 'All works'], ['annual', 'Annual'], ['perspective', 'Perspective']].map(([k, l]) =>
+        `<button type="button" data-ms="${k}" class="${mapShow === k ? 'on' : ''}" aria-pressed="${mapShow === k}">${l}</button>`).join('')}</div>
+      <div class="ov legend" style="left:10px;bottom:10px">${VGResMap.legendHtml(d.document)}</div>
+      <div class="ov legend" style="right:10px;bottom:22px">${n} of ${w.length} works plotted${d.status === 'Draft' ? ' · current plan (not yet approved)' : ' · as approved'}</div></div>`;
+  }
+  function initMap(d) {
+    if (apMap) { apMap.map.remove(); apMap = null; }
+    if (!window.L) { $('ap-map').innerHTML = '<div class="ap-empty">The map library could not be loaded.</div>'; return; }
+    apMap = VGResMap.draw('ap-map', d.document, { show: mapShow });
+    const am = apMap; setTimeout(() => { if (apMap === am) { am.map.invalidateSize(); am.set(mapShow); } }, 60);
+  }
+  function a0Html(d) {
+    /* made on the server as an A0 landscape PDF: the approved works (or, for a draft, the current annual plan) */
+    const url = d.status === 'Draft' ? VG.a0Url('annual') : VG.a0Url(null, d.id);
+    return `<div class="ap-a0"><div class="notice info"><div><b>A0 map sheet (PDF, provisional layout).</b> Title block, legend, works list, scale, north arrow${d.status === 'Draft' ? '' : " and the resolution's QR code"}. Open it, then print on A0 landscape. The official layout will replace this once the Ministry shares it.</div></div>
+      <div><a class="btn" href="${url}" target="_blank" rel="noopener">${ICON.print} Open A0 map sheet (PDF)</a></div>
+      <div class="frame"><iframe title="A0 map sheet preview" src="${url}#view=Fit"></iframe></div></div>`;
+  }
+
+  /* ---------------- bottom action area: M-10 status, M-11 Previous, M-12 Approve, M-13 Submit, M-14 Print ---------------- */
+  function drawActions() {
+    const d = detail;
+    const msg = busy ? `<span class="spin"></span> ${BUSY_MSG[busy]}` : d && screen ? `<span class="dotc" style="background:${{ Draft: '#7d5fb0', Approved: '#1d4b80', Pending: '#9a5b00', Ready: '#0b6b6b', Submitted: '#17703a' }[d.status]}"></span> ${STATUS_MSG[d.status]}` : '<span class="dotc"></span> Select a resolution to continue.';
+    $('m10').innerHTML = msg;
+    const prevLabel = !d || !screen || screen === 'review' ? (LEVEL !== 'gp' ? 'Block Panchayat Resolution' : 'Gram Sabha Resolution') : screen === 'print' ? 'Review' : 'Print';
+    let primary = '';
+    if (d && screen === 'review' && d.status === 'Draft' && canWrite) primary = `<button type="button" class="btn ok" data-act="approve" ${busy ? 'disabled' : ''}>Approve</button>`;
+    if (d && screen === 'print') primary = `<button type="button" class="btn" data-act="print-now" ${busy || !canWrite ? 'disabled' : ''}>${ICON.print} Print</button>`;
+    if (d && screen === 'upload') primary = `<button type="button" class="btn go" data-act="submit" ${d.status === 'Ready' && d.doc && !busy && canWrite ? '' : 'disabled'}>Submit</button>`;
+    $('btns').innerHTML = `<button type="button" class="btn outline" data-act="prev" ${busy && busy !== 'load' ? 'disabled' : ''}>${ICON.back} ${prevLabel}</button>${primary}`;
+    window.vgppStage(!d || !screen ? 1 : screen === 'review' ? (d.status === 'Submitted' ? 4 : 2) : screen === 'print' ? 3 : 4);
+  }
+  function render() { drawLeft(); drawRight(); drawActions(); }
+
+  /* ---------------- actions ---------------- */
+  const viewScreen = (s) => s === 'Draft' || s === 'Submitted' ? 'review' : 'print';
+  const restoreScreen = (s) => ({ Draft: 'review', Approved: 'print', Pending: 'upload', Ready: 'upload', Submitted: 'review' }[s]);
+
+  async function open(id, target) {
+    if (busy) return;
+    busy = 'load'; sel = id; detail = null; screen = null; upFile = null; subTab = 'signed'; render();
+    try { detail = await VG.api(`resolutions/${id}`); }
+    catch (e) {
+      busy = null; sel = null; emptyMsg = 'start'; render();
+      if (e.status === 404) { await refresh(); render(); }
+      vgppAlert('Resolution could not be loaded. Please try again.'); return;
+    }
+    busy = null; remember(id);
+    screen = typeof target === 'function' ? target(detail.status) : target;
+    render(); $('pane').scrollTop = 0;
+  }
+  async function refresh() { try { await loadList(); } catch (e) { /* keep the last list */ } }
+  async function reloadDetail() { detail = await VG.api(`resolutions/${sel}`); }
+
+  async function approve() {
+    const ok = await vgppConfirm({ title: 'Approve this resolution?', ok: 'Approve',
+      message: 'Approval will lock this Annual Action Plan and its included work details. Before submission, you can delete the resolution to make changes and repeat the approval process.' });
+    if (!ok) return;
+    busy = 'approve'; render();
+    try { detail = await VG.api(`resolutions/${sel}/approve`, { method: 'POST' }); }
+    catch (e) { busy = null; render(); vgppAlert(e.status === 400 ? e.message : 'Resolution could not be approved. Please try again.'); return; }
+    busy = null; filter = 'All'; screen = 'print'; await refresh(); render();
+    vgppAlert('Resolution approved successfully.', 'ok');
+  }
+
+  async function print(id) {
+    if (busy) return;
+    busy = 'print'; render();
+    let d;
+    try {
+      d = id === sel && detail && detail.status !== 'Draft' ? detail : await VG.api(`resolutions/${id}`);
+      if (d.status === 'Draft' || !d.qr.length) throw new Error('not approved');
+      const root = $('print-root');
+      root.innerHTML = RESDOC.pages(d.document, d.qr);
+      await Promise.all([...root.querySelectorAll('img')].map(im => (im.decode ? im.decode() : Promise.resolve()).catch(() => null)));
+    } catch (e) { busy = null; render(); vgppAlert('Resolution could not be opened for printing. Please try again.'); return; }
+    sel = id; detail = d; remember(id);
+    const title = document.title; document.title = `${d.res_id} ${NOUN} Resolution FY ${d.fy}`;  // default name for "Save as PDF"
+    let done = false;
+    const after = async () => {
+      if (done) return; done = true;
+      window.removeEventListener('afterprint', after); document.title = title; $('print-root').innerHTML = '';
+      try { await VG.api(`resolutions/${id}/print-closed`, { method: 'POST' }); await reloadDetail(); }
+      catch (e) { vgppAlert('The print status could not be saved. Please try again.'); }
+      busy = null; await refresh();
+      screen = detail.status === 'Submitted' ? 'review' : 'upload'; upFile = null; render();
+    };
+    window.addEventListener('afterprint', after);
+    try { window.print(); }
+    catch (e) { window.removeEventListener('afterprint', after); document.title = title; busy = null; render(); vgppAlert('Resolution could not be opened for printing. Please try again.'); return; }
+    if (!('onafterprint' in window)) setTimeout(after, 0);
+  }
+
+  async function uploadFiles(files) {
+    if (busy || !detail || screen !== 'upload' || detail.status === 'Submitted') return;
+    if (files.length !== 1) { upFile = { name: `${files.length} files`, size: [...files].reduce((s, f) => s + f.size, 0), state: 'rejected', msg: MSG.multiple }; render(); vgppAlert(MSG.multiple); return; }
+    const f = files[0];
+    const reject = (m) => { upFile = { name: f.name, size: f.size, state: 'rejected', msg: m }; render(); vgppAlert(m); };
+    if (f.size > MAX) return reject(MSG.size);
+    const head = new TextDecoder('latin1').decode(await f.slice(0, 1024).arrayBuffer());
+    if (!head.includes('%PDF-')) return reject(MSG.type);
+    busy = 'upload'; upFile = { name: f.name, size: f.size, state: 'checking' }; render();
+    const fd = new FormData(); fd.append('file', f, f.name);
+    try { await VG.api(`resolutions/${sel}/document`, { method: 'POST', form: fd }); await reloadDetail(); }
+    catch (e) {
+      busy = null;
+      const m = e.status === 413 ? MSG.size : e.status >= 400 && e.status < 500 && !/^HTTP /.test(e.message) ? e.message : MSG.service;
+      try { await reloadDetail(); } catch (x) { /* keep what is shown */ }
+      return reject(m);
+    }
+    busy = null; upFile = null; filter = 'All'; await refresh(); render();
+    vgppAlert('Document verified successfully. Ready to submit.', 'ok');
+  }
+
+  async function removeFile() {
+    const ok = await vgppConfirm({ title: 'Remove uploaded file?', ok: 'Remove file', danger: true,
+      message: 'This will remove the uploaded signed resolution. The resolution will remain approved and its works will remain locked. You must upload and verify another PDF before submission.' });
+    if (!ok) return;
+    busy = 'remove'; render();
+    try { await VG.api(`resolutions/${sel}/document`, { method: 'DELETE' }); await reloadDetail(); }
+    catch (e) { busy = null; render(); vgppAlert('Uploaded file could not be removed. Please try again.'); return; }
+    busy = null; upFile = null; filter = 'All'; screen = 'upload'; await refresh(); render();
+    vgppAlert('Uploaded file removed. Upload the signed resolution again.', 'ok');
+  }
+
+  async function submit() {
+    const ok = await vgppConfirm({ title: 'Submit this resolution?', ok: 'Submit',
+      message: 'After submission, you cannot replace the uploaded document or delete the resolution. The Annual Action Plan and its included works will remain locked against changes.' });
+    if (!ok) return;
+    busy = 'submit'; render();
+    try { await VG.api(`resolutions/${sel}/submit`, { method: 'POST' }); await reloadDetail(); }
+    catch (e) { busy = null; render(); vgppAlert('Resolution could not be submitted. Please try again.'); return; }
+    busy = null; filter = 'All'; screen = 'review'; subTab = 'signed'; await refresh(); render();
+    vgppAlert('Resolution submitted successfully.', 'ok');
+  }
+
+  async function del(id) {
+    const r = row(id); if (!r || busy) return;
+    const ok = await vgppConfirm({ title: 'Delete this resolution?', ok: 'Delete', danger: true,
+      message: `${r.res_id} · FY ${r.fy_display}. This will invalidate the resolution and its QR codes and remove any associated uploaded document. Your Annual Action Plan works and quantities will be retained and become editable. You must repeat the approval process afterwards.` });
+    if (!ok) return;
+    busy = 'delete'; sel = id; render();
+    try { await VG.api(`resolutions/${id}`, { method: 'DELETE' }); }
+    catch (e) { busy = null; render(); vgppAlert('Resolution could not be deleted. Please try again.'); return; }
+    forget(id);
+    sessionStorage.setItem('vgpp.flash', JSON.stringify({ msg: 'Resolution deleted. You can now revise the Annual Action Plan.', kind: 'ok' }));
+    location.href = STEP5;
+  }
+
+  function prev() {
+    if (!detail || !screen || screen === 'review') { location.href = STEP5; return; }
+    screen = screen === 'print' ? 'review' : 'print'; upFile = null; render(); $('pane').scrollTop = 0;
+  }
+
+  /* ---------------- events ---------------- */
+  document.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-f]');
+    if (f) {
+      filter = f.dataset.f;
+      if (sel && !shown().some(r => r.id === sel) && !busy) { sel = null; detail = null; screen = null; upFile = null; emptyMsg = 'filter'; }
+      render(); return;
+    }
+    const st = e.target.closest('[data-sub]'); if (st) { subTab = st.dataset.sub; drawRight(); return; }
+    const ms = e.target.closest('[data-ms]'); if (ms) { mapShow = ms.dataset.ms; document.querySelectorAll('[data-ms]').forEach(x => { x.classList.toggle('on', x === ms); x.setAttribute('aria-pressed', String(x === ms)); }); if (apMap) apMap.set(mapShow); return; }
+    const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    const id = +((b.closest('tr[data-id]') || {}).dataset || {}).id || sel;
+    ({
+      view: () => open(id, viewScreen),
+      print: () => print(id),
+      upload: () => open(id, 'upload'),
+      delete: () => del(id),
+      approve, submit, prev,
+      'print-now': () => print(sel),
+      browse: () => $('file-in').click(),
+      change: () => $('file-in').click(),
+      remove: removeFile,
+    }[b.dataset.act] || (() => null))();
+  });
+  $('file-in').addEventListener('change', (e) => { const fl = e.target.files; if (fl.length) uploadFiles(fl); e.target.value = ''; });
+  function bindDrop() {
+    const z = $('drop'); if (!z) return;
+    const on = (e) => { e.preventDefault(); if (!busy) z.classList.add('hl'); };
+    const off = () => z.classList.remove('hl');
+    z.addEventListener('dragenter', on); z.addEventListener('dragover', on); z.addEventListener('dragleave', off);
+    z.addEventListener('drop', (e) => { e.preventDefault(); off(); if (!busy) uploadFiles(e.dataTransfer.files); });
+  }
+  /* files dropped outside the drop area must not open in the browser */
+  ['dragover', 'drop'].forEach(ev => window.addEventListener(ev, (e) => { if (!e.target.closest || !e.target.closest('#drop')) e.preventDefault(); }));
+  window.addEventListener('resize', fitDocs);
+
+  /* ---------------- start: saved progress survives navigation, refresh, sign-out and sign-in ---------------- */
+  (async function init() {
+    busy = 'load'; render();
+    try {
+      const me = await VG.api('auth/me');
+      sessionStorage.setItem('vgpp.user', JSON.stringify(me));
+      const own = ['block', 'district', 'gp'].includes(me.role) ? me.role : null;
+      if (own && own !== LEVEL) { location.replace(own === 'gp' ? 'approval.html' : 'approval.html?level=' + own); return; }
+      await loadList();
+    } catch (e) {
+      if (e.status === 401) { location.href = 'login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search); return; }
+      busy = null; render(); vgppAlert('Resolutions could not be loaded. Please try again.'); return;
+    }
+    busy = null;
+    const s = saved();
+    if (s.last && row(s.last) && (s.opened || []).includes(s.last)) { await open(s.last, restoreScreen); return; }
+    render();
+  })();
+})();
+</script>
+</body>
+</html>

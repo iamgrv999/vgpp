@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A0 Map Sheet | VGPP</title>
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  /* A0 landscape map sheet: 1189 x 841 mm. PROVISIONAL layout until the Ministry supplies the official format. */
+  @page { size: 1189mm 841mm; margin: 0; }
+  html, body { margin: 0; background: #d9e2e8; }
+  .bar { position: sticky; top: 0; z-index: 1000; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .bar .grow { flex: 1; color: var(--muted); }
+  .stage { padding: 16px; overflow: auto; }
+  .sheet { width: 1189mm; height: 841mm; background: #fff; margin: 0 auto; box-shadow: 0 6px 30px rgba(10,63,98,.25); position: relative; box-sizing: border-box; padding: 12mm; font-family: Arial, Helvetica, sans-serif; color: #1f3f58; }
+  .frame { position: absolute; inset: 12mm; border: 1.2mm solid #0a3f62; display: grid; grid-template-columns: minmax(0, 1fr) 270mm; }
+  .mapbox { position: relative; border-right: 1mm solid #0a3f62; }
+  #a0map { position: absolute; inset: 0; background: #eef4f8; }
+  .north { position: absolute; top: 14mm; left: 14mm; z-index: 800; width: 26mm; text-align: center; font: 700 9mm Arial; color: #0a3f62; }
+  .north svg { width: 20mm; height: 30mm; display: block; margin: 0 auto 2mm; }
+  .side { display: flex; flex-direction: column; min-height: 0; }
+  .blk { border-bottom: .6mm solid #0a3f62; padding: 7mm 8mm; }
+  .tb-top { display: flex; align-items: center; gap: 6mm; }
+  .tb-top img { height: 30mm; }
+  .tb-top .min { font-size: 6mm; font-weight: 700; line-height: 1.25; color: #0a3f62; }
+  .title { font-size: 11mm; font-weight: 700; color: #0b6094; margin: 5mm 0 1mm; line-height: 1.15; }
+  .sub { font-size: 5.5mm; color: #57778f; }
+  .kv { display: grid; grid-template-columns: 52mm 1fr; gap: 2mm 4mm; font-size: 5.2mm; margin-top: 5mm; }
+  .kv dt { color: #57778f; } .kv dd { margin: 0; font-weight: 700; word-break: break-all; }
+  h3 { margin: 0 0 3mm; font-size: 6mm; color: #0a3f62; letter-spacing: .3mm; }
+  .lg div { font-size: 5mm; line-height: 1.7; } .lg b { display: none; }
+  .lg .dot { width: 4.5mm; height: 4.5mm; margin-right: 3mm; }
+  .lg span[style*="border-top"] { width: 12mm !important; border-top-width: 1.2mm !important; margin-right: 3mm !important; }
+  .works { flex: 1; min-height: 0; overflow: hidden; }
+  .works table { width: 100%; border-collapse: collapse; font-size: 4.2mm; table-layout: fixed; }
+  .works th { text-align: left; background: #0a3f62; color: #fff; padding: 1.6mm 2mm; }
+  .works td { padding: 1.4mm 2mm; border-bottom: .3mm solid #d6e5ec; vertical-align: top; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .works tr.grp td { background: #eaf5fc; font-weight: 700; color: #0b6094; }
+  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; font-size: 4.4mm; text-align: center; padding-top: 18mm; }
+  .sig div { border-top: .4mm solid #1f3f58; padding-top: 2mm; }
+  .foot { padding: 4mm 8mm; font-size: 4mm; color: #57778f; border-bottom: 0; }
+  .prov { color: #c95a12; font-weight: 700; }
+  .rm-label { background: rgba(255,255,255,.92); border: .3mm solid #0a3f62; color: #0a3f62; font: 700 4.4mm Arial; padding: .6mm 1.6mm; box-shadow: none; }
+  .rm-label::before { display: none; }
+  .leaflet-control-scale-line { font: 700 5mm Arial; border-width: .8mm; border-color: #0a3f62; padding: 0 2mm; }
+  .leaflet-control-attribution { font-size: 3.6mm; }
+  .msg { padding: 40px; text-align: center; color: var(--muted); }
+  @media print {
+    html, body { background: #fff; }
+    .bar { display: none; }
+    .stage { padding: 0; overflow: visible; }
+    .sheet { box-shadow: none; margin: 0; zoom: 1 !important; }
+  }
+</style>
+</head>
+<body data-shell="none">
+<div class="bar no-print" id="bar"><b>A0 map sheet</b><span class="grow">Print on A0 landscape (1189 × 841 mm), or choose “Save as PDF”. Provisional layout until the Ministry shares the official format.</span><button class="btn" type="button" onclick="window.print()">Print / Save as PDF</button></div>
+<div class="stage" id="stage"><div class="msg" id="msg">Loading the resolution…</div></div>
+
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/resolution-map.js"></script>
+<script>
+(async function () {
+  const P = new URLSearchParams(location.search), id = +P.get('id'), preview = P.has('preview');
+  const esc = VGResMap.esc, stage = document.getElementById('stage');
+  if (preview) document.getElementById('bar').hidden = true;
+  if (!id) { document.getElementById('msg').textContent = 'No resolution was given.'; return; }
+  let d;
+  try { d = await VG.api(`resolutions/${id}`); }
+  catch (e) { document.getElementById('msg').textContent = e.status === 401 ? 'Please sign in to view this map sheet.' : 'The resolution could not be loaded.'; return; }
+  const doc = d.document, loc = doc.location || {}, W = VGResMap.works(doc);
+  const level = doc.level === 'block' ? 'Block' : 'Gram Panchayat';
+  const unit = doc.level === 'block' ? (loc.block || {}).name : (loc.gp || {}).name;
+  const plotted = W.filter(r => r.geom).length;
+  const rows = (plan, label) => { const L = W.filter(r => r.plan === plan); return L.length ? `<tr class="grp"><td colspan="4">${label} (${L.length})</td></tr>` + L.map(r =>
+    `<tr><td>${esc(r.no)}</td><td title="${esc(r.work)}">${esc(r.local || r.work)}</td><td>${esc(r.qty)}</td><td>${r.geom ? esc(r.geom.type) : '<span style="color:#b3261e">not plotted</span>'}</td></tr>`).join('') : ''; };
+  stage.innerHTML = `<div class="sheet" id="sheet"><div class="frame">
+    <div class="mapbox"><div id="a0map"></div>
+      <div class="north" aria-label="North arrow"><svg viewBox="0 0 40 60"><path d="M20 2 L34 56 L20 44 L6 56 Z" fill="#0a3f62"/><path d="M20 2 L20 44 L6 56 Z" fill="#fff" stroke="#0a3f62" stroke-width="1.5"/></svg>N</div></div>
+    <div class="side">
+      <div class="blk"><div class="tb-top"><img src="assets/img/emblem.png" alt=""><div class="min">Ministry of Rural Development<br>Government of India</div><img src="assets/img/nrsc-bhuvan.png" alt="" style="height:20mm;margin-left:auto"></div>
+        <div class="title">Viksit ${level} Plan · Map Sheet</div>
+        <div class="sub">${esc(doc.title || '')} · Annexure map</div>
+        <dl class="kv">
+          <dt>${level}</dt><dd>${esc(unit || '')}</dd>
+          ${doc.level !== 'block' ? `<dt>Block</dt><dd>${esc((loc.block || {}).name || '')}</dd>` : ''}
+          <dt>District</dt><dd>${esc((loc.district || {}).name || '')}</dd>
+          <dt>State</dt><dd>${esc((loc.state || {}).name || '')}</dd>
+          <dt>Financial year</dt><dd>${esc(d.fy_display || doc.fy || '')}</dd>
+          <dt>Resolution ID</dt><dd>${esc(d.res_id)}</dd>
+          <dt>Status</dt><dd>${esc(d.status)}${d.approved_at ? ' · approved ' + esc(d.approved_at) : ''}</dd>
+          <dt>Resolution code</dt><dd style="font-family:monospace;font-size:4.2mm">${esc(d.code || 'issued on approval')}</dd>
+        </dl></div>
+      <div class="blk lg"><h3>LEGEND</h3>${VGResMap.legendHtml(doc)}</div>
+      <div class="blk works"><h3>WORKS (${W.length} · ${plotted} plotted)</h3><table><colgroup><col style="width:14mm"><col><col style="width:44mm"><col style="width:24mm"></colgroup>
+        <thead><tr><th>No.</th><th>Work / local name</th><th>Quantity</th><th>Shape</th></tr></thead>
+        <tbody>${rows('annual', 'Annexure A · Annual Action Plan')}${rows('perspective', 'Annexure B · Perspective plan only')}</tbody></table></div>
+      <div class="blk"><div class="sig"><div>${doc.level === 'block' ? 'Prepared by' : 'Sarpanch / Gram Pradhan'}</div><div>${doc.level === 'block' ? 'Reviewed by' : 'Panchayat Secretary'}</div><div>Block Development Officer</div></div></div>
+      <div class="foot"><span class="prov">Provisional A0 layout v0.1</span> · to be replaced by the Ministry's official map sheet format. Base map: Esri World Imagery / NRSC Bhuvan. Boundary and works as plotted in VGPP. Generated ${new Date().toLocaleDateString('en-IN')}.</div>
+    </div></div></div>`;
+  const sheet = document.getElementById('sheet');
+  const fit = () => { if (matchMedia('print').matches) return; sheet.style.zoom = 1; const s = Math.min(1, (stage.clientWidth - 32) / sheet.offsetWidth, preview ? (innerHeight - 32) / sheet.offsetHeight : 1); sheet.style.zoom = s.toFixed(3); };
+  const r = VGResMap.draw('a0map', doc, { show: 'all', scale: 3, labels: true, fit: true });
+  r.map.attributionControl.setPrefix(false);
+  if (r.map.vg) r.map.vg.bnd.setStyle({ weight: 9 });
+  L.control.scale({ metric: true, imperial: false, maxWidth: 600, position: 'bottomleft' }).addTo(r.map);
+  fit(); r.map.invalidateSize();
+  if (r.map.vg) r.map.fitBounds(r.map.vg.bnd.getBounds(), { padding: [60, 60] });
+  addEventListener('resize', fit);
+  addEventListener('beforeprint', () => { sheet.style.zoom = 1; r.map.invalidateSize(); });
+  addEventListener('afterprint', fit);
+})();
+</script>
+</body>
+</html>

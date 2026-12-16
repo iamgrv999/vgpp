@@ -1,0 +1,24 @@
+﻿# --- added for the iamgrv999 repo: never commit secrets, data or build output ---
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+env/
+node_modules/
+__pycache__/
+*.py[cod]
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+chroma/
+**/chroma/*
+!**/chroma/.gitkeep
+uploads/
+media/
+logs/
+*.log
+*.pdf
+*.docx
+*.doc

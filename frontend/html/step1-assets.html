@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 1 · Available Assets | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .work-area { height: calc(100vh - 380px); min-height: 520px; grid-template-columns: minmax(400px, 42%) 1fr; }
+  .work-area > .card { min-height: 0; display: flex; flex-direction: column; }
+  .work-area .tbl-wrap { flex: 1; }
+  .qf { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 8px 10px 6px; scrollbar-width: thin; }
+  .qf button { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 3px 11px; font: 600 .84rem var(--font); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+  .qf button.on { background: var(--navy-700); border-color: var(--navy-700); color: #fff; }
+  .qf button span { opacity: .7; margin-left: 3px; }
+  .work-area .tbl { table-layout: fixed; width: 100%; }
+  .work-area .tbl td { overflow: hidden; }
+  .tbl td .clip { max-width: 100%; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ts { white-space: nowrap; font-size: .8rem; } .ts .s { color: var(--muted); display: block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+  .pop-photo { display: block; width: 240px; max-width: 100%; height: 150px; object-fit: cover; margin-top: 8px; border-radius: 3px; background: #eef1f5; }
+  .wsrc { width: 12px; height: 12px; transform: rotate(45deg); background: #0b7fab; border: 2px solid #fff; box-shadow: 0 0 0 1px #0b7fab; }
+</style>
+</head>
+<body data-shell="app" data-role="gp" data-nav="planning" data-step="1" data-prev="dashboard.html" data-prev-label="Dashboard" data-next="step2-requirements.html" data-next-label="Continue to New Requirements">
+<main id="main" class="page">
+  <div class="page-head">
+    <div><h1>Available Assets</h1>
+      <p>Existing works in the Panchayat, from NRIS and eGramSwaraj. Add any asset that is missing.</p></div>
+    <div class="actions"><button class="btn outline sm" type="button" onclick="VG.openA0('assets')" title="A0 landscape map sheet (PDF)">Print A0 map</button><button class="btn outline sm" type="button" id="print-list-btn" title="Print this list">Print list</button><button class="btn outline sm" type="button" id="export-btn">Export list</button><button class="btn sm" type="button" id="add-btn">Add asset</button></div>
+  </div>
+
+  <div class="grid work-area">
+    <div class="card" data-panel="Assets">
+      <div class="qf" id="chips" aria-label="Filter by category"></div>
+      <div style="padding:8px 10px;border-bottom:1px solid var(--line-2)" class="row">
+        <div class="search grow"><span id="sicon"></span><input class="input" id="q" placeholder="Search work, local name or code"></div>
+        <select class="input" id="scheme" style="width:170px" aria-label="Scheme"><option value="">All schemes</option></select>
+      </div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Work</th><th style="width:150px">Theme · scheme</th><th style="width:34px"></th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+    <div class="card map-card">
+      <div class="card-head"><h3>Asset locations</h3>
+        <div class="map-tools"><label class="check small" style="margin-right:10px"><input type="checkbox" id="show-water" checked> Water sources <span class="muted" id="water-n"><span class="spin" title="Loading"></span></span></label><div class="seg" id="base"><button class="on" data-b="sat">Satellite</button><button data-b="map">Map</button></div></div></div>
+      <div id="map" class="map"></div>
+      <div class="card-foot small" id="src-status"></div>
+    </div>
+  </div>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-labelledby="d-title">
+  <div class="d-head"><div><h3 id="d-title">Add available asset</h3><p>An asset that is missing from NRIS and eGramSwaraj</p></div><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="d-body">
+    <div class="field"><label for="f-work">Work <span class="req">*</span></label><select class="input" id="f-work"></select><span class="hint">Pick the matching permissible work</span></div>
+    <div class="field"><label for="f-local">Local name <span class="muted small">(optional)</span></label><input class="input" id="f-local" maxlength="255" placeholder="How the village knows it"></div>
+    <div class="field"><label for="f-scheme">Scheme <span class="req">*</span></label><select class="input" id="f-scheme"><option>MGNREGA</option><option>PMGSY</option><option>Jal Jeevan Mission</option><option>15th Finance Commission</option><option>State scheme</option><option>Other</option></select></div>
+    <div class="field"><label>Condition</label><div class="row"><label class="check"><input type="radio" name="fn" value="1" checked> Functional</label><label class="check"><input type="radio" name="fn" value="0"> Not functional</label></div></div>
+    <div class="field"><label>Location <span class="req">*</span></label>
+      <div class="row"><input class="input" id="f-lat" placeholder="Latitude, e.g. 20.2532101" inputmode="decimal" title="Up to 7 decimal places"><input class="input" id="f-lng" placeholder="Longitude, e.g. 81.3079102" inputmode="decimal" title="Up to 7 decimal places"></div>
+      <span class="hint">Click on the map (inside the GP boundary), or type the coordinates.</span><span class="err" id="f-err"></span></div>
+  </div>
+  <div class="d-foot"><button class="btn outline" data-close>Cancel</button><button class="btn" id="save-asset">Save asset</button></div>
+</aside>
+
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/listtools.js"></script>
+<script src="assets/js/extdata.js"></script>
+<script>
+  /* Existing assets of the Panchayat: only what the APIs return (NRIS, all schemes incl. MGNREGA; eGramSwaraj)
+     and what the Panchayat added here. Quick filters are the categories the APIs return. */
+  document.getElementById('export-btn').innerHTML = ICON.download + ' Export list';
+  document.getElementById('add-btn').innerHTML = ICON.plus + ' Add asset';
+  document.getElementById('sicon').outerHTML = ICON.search;
+  const GP = (VG.D.place && VG.D.place.code) || VG.planKey('gp').unit;
+  const esc = VGX.esc, THEME_SHORT = { water: 'Water', infra: 'Infrastructure', live: 'Livelihood', dis: 'Disaster' };
+  const enLocal = (t) => /[ऀ-ॿ]/.test(t || '') ? '' : (t || '');  // English only for now
+  const SCHEME = { MGNREGA: 'MGNREGA', MGNREGS: 'MGNREGA', NREGA: 'MGNREGA', PMAYG: 'PMAY-G', PMAY: 'PMAY-G', PMGSY: 'PMGSY', JJM: 'Jal Jeevan Mission', SBMG: 'SBM-G', SBM: 'SBM-G' };
+  const schemeOf = (a) => a.src === 'egramswaraj' ? 'Panchayat works (eGramSwaraj)' : SCHEME[String(a.scheme || '').toUpperCase().replace(/[^A-Z]/g, '')] || a.scheme || 'Other';
+  let A = [], cat = '', q = '', scheme = '', marks = [];
+  const m = VG.map('map'), layer = L.layerGroup().addTo(m);
+  const legend = L.control({ position: 'bottomleft' });
+  legend.onAdd = () => { const d = L.DomUtil.create('div', 'legend'); d.innerHTML = '<b>Legend</b>' + Object.keys(VG.THEME_NAME).map(k => `<div><span class="dot ${k}"></span>${VG.THEME_NAME[k]}</div>`).join('')
+    + '<div><span style="display:inline-block;width:9px;height:9px;background:#0b7fab;transform:rotate(45deg);margin:0 7px 0 2px;vertical-align:middle"></span>Water source (Jal Shakti)</div>'
+    + (VG.D.boundary.length ? '<div><span style="display:inline-block;width:14px;border-top:3px solid #d018dc;margin-right:6px;vertical-align:middle"></span>GP boundary</div>' : '<div class="muted">GP boundary not loaded yet</div>'); return d; };
+  legend.addTo(m);
+
+  function build(list) {
+    A = list.map((a, i) => ({ ...a, i, k: VG.themeKey(a.theme), sch: schemeOf(a), category: a.category || 'Other' }));
+    /* several assets can be geotagged on one spot: the popup of that spot lists every one of them */
+    const spot = (a) => `${(+a.lat).toFixed(5)},${(+a.lng).toFixed(5)}`, at = {};
+    A.forEach(a => (at[spot(a)] = at[spot(a)] || []).push(a));
+    const others = (a) => at[spot(a)].length > 1 ? `<div style="margin-top:6px;border-top:1px solid #dfe5ee;padding-top:4px;max-height:110px;overflow:auto"><b>${at[spot(a)].length} assets at this spot</b>`
+      + at[spot(a)].filter(o => o !== a).map(o => `<br>${esc(o.work)} <span style="color:#657286">· ${esc(o.code)}</span>`).join('') + '</div>' : '';
+    marks = A.map(a => (a.shape === 'line' && a.coords ? L.featureGroup(a.coords.map(p => L.polyline(p, { color: VG.COLORS[a.k], weight: 5 }))) : VG.pin(a.lat, a.lng, VG.COLORS[a.k]))
+      .bindPopup(`<b>${esc(a.work)}</b><br>${enLocal(a.local) ? `<span>${esc(enLocal(a.local))}</span><br>` : ''}<span style="color:#657286">${esc(a.category)} · ${esc(a.sch)}<br>${esc(a.code)}${a.stage ? ` · geotag stage ${esc(a.stage)}` : ""}</span>`
+        + VGX.photoImg(GP, a) + others(a), { maxWidth: 260 }));
+    const cats = {}, schs = {};
+    A.forEach(a => { cats[a.category] = (cats[a.category] || 0) + 1; schs[a.sch] = (schs[a.sch] || 0) + 1; });
+    if (cat && !cats[cat]) cat = ''; if (scheme && !schs[scheme]) scheme = '';
+    document.getElementById('chips').innerHTML = `<button data-c="" class="${cat ? '' : 'on'}">All<span>${A.length}</span></button>`
+      + Object.entries(cats).sort((x, y) => y[1] - x[1]).map(([c, n]) => `<button data-c="${esc(c)}" class="${c === cat ? 'on' : ''}" title="${esc(c)}">${esc(c)}<span>${n}</span></button>`).join('');
+    document.getElementById('scheme').innerHTML = '<option value="">All schemes</option>' + Object.entries(schs).sort((x, y) => y[1] - x[1]).map(([s, n]) => `<option value="${esc(s)}">${esc(s)} (${n})</option>`).join('');
+    document.getElementById('scheme').value = scheme;
+    draw();
+    /* no boundary loaded: show the area of the assets */
+    if (!VG.D.boundary.length && A.length && !fitted) { fitted = true; m.fitBounds(VG.assetBounds(A), { padding: [30, 30], maxZoom: 16 }); }
+  }
+  let fitted = VG.D.assets.length > 0;
+  let lastList = [];
+  const openGroups = new Set();  /* scheme-wise collapsible groups */
+  function draw() {
+    document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.c === cat));
+    const list = A.filter(a => (!cat || a.category === cat) && (!scheme || a.sch === scheme) && (!q || (a.work + ' ' + enLocal(a.local) + ' ' + a.code + ' ' + a.category).toLowerCase().includes(q)));
+    lastList = list; layer.clearLayers(); list.forEach(a => layer.addLayer(marks[a.i]));
+    const groups = {}; list.forEach(a => (groups[a.sch] = groups[a.sch] || []).push(a));
+    const rowOf = (a) => `<tr data-i="${a.i}"><td>${VGX.photoImg(GP, a, 'thumb')}<div class="clip" title="${esc(a.work)}">${esc(a.work)}</div>${enLocal(a.local) ? `<span class="clip small muted" title="${esc(enLocal(a.local))}">${esc(enLocal(a.local))}</span>` : ''}</td>
+      <td class="ts"><span class="dot ${a.k}"></span>${THEME_SHORT[a.k]}<span class="s" title="${esc(a.sch)}${a.src === 'local' ? ' · added by Panchayat' : ''}">${esc(a.sch)}</span></td>
+      <td><button class="btn ghost xs" title="Show on map">${ICON.pin}</button></td></tr>`;
+    const keys = Object.keys(groups).sort((x, y) => groups[y].length - groups[x].length);
+    const only = keys.length === 1;
+    document.getElementById('rows').innerHTML = keys.map(g => { const shut = !q && !only && !openGroups.has(g);
+      return `<tr class="group grp" data-g="${esc(g)}" style="cursor:pointer" title="${shut ? 'Show' : 'Hide'} these assets"><td colspan="3"><span style="display:inline-block;width:14px">${shut ? '&#9656;' : '&#9662;'}</span><b>${esc(g)}</b> <span class="muted small">(${groups[g].length})</span></td></tr>`
+        + (shut ? '' : groups[g].map(rowOf).join('')); }).join('')
+      || `<tr><td colspan="3" class="empty"><b>${A.length ? 'No assets match' : 'No assets yet'}</b>${A.length ? 'Change the search or the filter.' : 'The APIs have returned no asset for this Panchayat yet. You can add one.'}</td></tr>`;
+  }
+  document.getElementById('chips').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.c; draw(); };
+  document.getElementById('q').oninput = (e) => { q = e.target.value.toLowerCase(); draw(); };
+  document.getElementById('scheme').onchange = (e) => { scheme = e.target.value; draw(); };
+  document.getElementById('rows').onclick = (e) => { const gr = e.target.closest('tr.grp'); if (gr) { const k = gr.dataset.g; openGroups.has(k) ? openGroups.delete(k) : openGroups.add(k); draw(); return; }
+    const tr = e.target.closest('tr[data-i]'); if (!tr) return; const a = A[+tr.dataset.i]; m.setView([a.lat, a.lng], 17); const mk = marks[a.i]; (mk.openPopup ? mk : mk.getLayers()[0]).openPopup(); };
+  document.getElementById('export-btn').onclick = () => {
+    const cell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const lines = [['Work', 'Local name', 'Category', 'Theme', 'Scheme', 'Source', 'Asset code', 'Latitude', 'Longitude'].map(cell).join(',')]
+      .concat(lastList.map(a => [a.work, enLocal(a.local), a.category, VG.THEME_NAME[a.k], a.sch, { nris: 'NRIS', egramswaraj: 'eGramSwaraj', mord_csv: 'MoRD asset list', local: 'Added by Panchayat' }[a.src], a.code, a.lat, a.lng].map(cell).join(',')));
+    const url = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: `Available_assets_${GP}_${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); vgppToast(`Exported ${lastList.length} assets`);
+  };
+
+  /* Print list: the assets shown (after filters), grouped by scheme */
+  VGList.wire(() => {
+    const H = ['No.', 'Work', 'Local name', 'Category', 'Theme', 'Source', 'Asset code', 'Latitude, longitude'];
+    const by = {}; lastList.forEach(a => (by[a.sch || 'Other'] = by[a.sch || 'Other'] || []).push(a));
+    VGList.print('Available Assets', Object.keys(by).sort().map(k => ({ heading: k, headers: H,
+      rows: by[k].map((a, i) => [i + 1, a.work, enLocal(a.local), a.category, VG.THEME_NAME[a.k], { nris: 'NRIS', egramswaraj: 'eGramSwaraj', mord_csv: 'MoRD asset list', local: 'Added by Panchayat' }[a.src], a.code, a.lat != null ? `${(+a.lat).toFixed(5)}, ${(+a.lng).toFixed(5)}` : '']) }))
+      .concat(lastList.length ? [] : [{ heading: 'Assets', headers: H, rows: [] }]));
+  }, null);
+
+  /* source status; on a first visit the APIs are still being read: ask again until they answer */
+  const drawStatus = (st) => { document.getElementById('src-status').innerHTML = [VGX.statusLine(st.egramswaraj, 'eGramSwaraj'), VGX.statusLine(st.nris, 'NRIS rural assets'), VGX.statusLine(st.jalshakti, 'Jal Shakti water sources')].join('<br>'); };
+  build(VG.D.assets); if (VG.D.place) drawStatus(VG.D.place.status || {});
+  (async function poll(n = 0) {
+    const st = (VG.D.place && VG.D.place.status) || {};
+    if (n > 10 || !Object.values(st).some(s => s && s.refreshing)) return;
+    await new Promise(ok => setTimeout(ok, 3000));
+    try { const p = await VG.api(`data/place/${GP}`); VG.D.place = p; build(p.assets.map(a => ({ ...a, theme: { water: 'Water', live: 'Livelihood', infra: 'Infrastructure', dis: 'Disaster' }[a.theme] }))); drawStatus(p.status); } catch (e) { return; }
+    poll(n + 1);
+  })();
+  const waterLayer = L.layerGroup().addTo(m);
+  VGX.water(GP).then(r => {
+    (r.items || []).forEach(w => L.marker([w.lat, w.lng], { icon: L.divIcon({ className: '', html: '<div class="wsrc"></div>', iconSize: [12, 12] }) })
+      .bindPopup(`<b>${esc(w.type)}</b><br>${esc(w.category)} · ${esc(w.village)}<br><span style="color:#657286">${esc(w.location)} · Jal Shakti source ${esc(w.id)}</span>`).addTo(waterLayer));
+    document.getElementById('water-n').textContent = `(${(r.items || []).length})`;
+  });
+  document.getElementById('show-water').onchange = (e) => e.target.checked ? waterLayer.addTo(m) : m.removeLayer(waterLayer);
+  document.getElementById('base').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#base button').forEach(x => x.classList.toggle('on', x === b)); m.vg.setBase(b.dataset.b); };
+
+  /* add an asset by hand: inside the boundary (when loaded), saved on the server */
+  const dr = document.getElementById('drawer'), sc = document.getElementById('scrim');
+  let tmp = null;
+  const fErr = (t) => { document.getElementById('f-err').textContent = t || ''; };
+  const open = () => { dr.classList.add('open'); m.getContainer().style.cursor = 'crosshair'; fErr(''); document.getElementById('f-local').focus(); };
+  const close = () => { dr.classList.remove('open'); sc.classList.remove('open'); m.getContainer().style.cursor = ''; tmp && m.removeLayer(tmp); tmp = null; ['f-local', 'f-lat', 'f-lng'].forEach(id => { document.getElementById(id).value = ''; }); fErr(''); };
+  document.getElementById('add-btn').onclick = open; sc.onclick = close; dr.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dr.classList.contains('open')) close(); });
+  const CAT = VG.D.catalogue.filter(c => /^Construction/.test(c.name));
+  document.getElementById('f-work').innerHTML = CAT.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  const inGp = (lat, lng) => VG.inside([lat, lng], VG.D.boundary);
+  const placePin = (lat, lng) => { tmp && m.removeLayer(tmp); tmp = VG.pin(lat, lng, '#e8772e', 7).addTo(m); };
+  m.on('click', (e) => { if (!dr.classList.contains('open')) return;
+    if (!inGp(e.latlng.lat, e.latlng.lng)) { fErr('That spot is outside the GP boundary. Click inside the boundary.'); return; }
+    fErr(''); document.getElementById('f-lat').value = e.latlng.lat.toFixed(7); document.getElementById('f-lng').value = e.latlng.lng.toFixed(7); placePin(e.latlng.lat, e.latlng.lng); });
+  ['f-lat', 'f-lng'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+    const lat = +document.getElementById('f-lat').value, lng = +document.getElementById('f-lng').value; if (!lat || !lng) return;
+    if (!inGp(lat, lng)) { fErr('These coordinates are outside the GP boundary.'); tmp && m.removeLayer(tmp); tmp = null; return; }
+    fErr(''); placePin(lat, lng); m.setView([lat, lng], Math.max(m.getZoom(), 16)); }));
+  document.getElementById('save-asset').onclick = async () => {
+    const cid = +document.getElementById('f-work').value, c = CAT.find(k => k.id === cid);
+    const local = document.getElementById('f-local').value.trim(), lat = +document.getElementById('f-lat').value, lng = +document.getElementById('f-lng').value;
+    if (!lat || !lng) { fErr('Pin the location on the map or type the coordinates.'); return; }
+    if (!inGp(lat, lng)) { fErr('The location is outside the GP boundary.'); return; }
+    const b = document.getElementById('save-asset'); b.disabled = true;
+    try {
+      const x = await VG.api(`assets-local/${GP}`, { method: 'POST', json: { cid, work: c ? c.name : '', local_name: local, scheme: document.getElementById('f-scheme').value,
+        functional: (document.querySelector('input[name="fn"]:checked') || {}).value !== '0', lat, lng } });
+      build(A.concat([{ src: 'local', code: 'Local ' + x.id, id: String(x.id), scheme: x.scheme, category: 'Added by Panchayat', work: x.work, local: x.local_name, theme: c ? VG.THEME_NAME[VG.themeOfCat(c.cat)] : 'Infrastructure', lat: x.lat, lng: x.lng }]));
+      close(); vgppToast('Asset added');
+    } catch (e) { fErr(e.status === 401 ? 'Your session has ended. Please sign in again.' : e.message); }
+    b.disabled = false;
+  };
+</script>
+</body>
+</html>

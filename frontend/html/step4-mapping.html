@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 4 · VGPP Mapping | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/vendor/geoman/leaflet-geoman.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .work-area { height: calc(100vh - 380px); min-height: 560px; grid-template-columns: 460px 1fr; }
+  .work-area > .card { min-height: 0; display: flex; flex-direction: column; }
+  .wlist { overflow: auto; flex: 1; }
+  .w { padding: 11px 14px; border-bottom: 1px solid var(--line-2); cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .w:hover { background: #f8fafc; }
+  .w.sel { background: var(--saffron-50); box-shadow: inset 3px 0 0 var(--saffron-500); }
+  .w b { font-size: .88rem; color: var(--navy-900); font-weight: 600; }
+  .w .meta { font-size: .82rem; color: var(--muted); grid-column: 1 / -1; }
+  .w .flag { grid-column: 1 / -1; font-size: .82rem; color: var(--red-700); }
+  .summary { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-bottom: 1px solid var(--line-2); text-align: center; }
+  .summary div { padding: 8px; border-right: 1px solid var(--line-2); font-size: .8rem; color: var(--muted); }
+  .summary div:last-child { border-right: 0; }
+  .summary b { display: block; font-size: 1.2rem; color: var(--navy-900); }
+  /* Plotting bar: sits at the bottom centre of the map, so the map tools at the top and the work being drawn
+     (centred on screen) stay visible. Line 1 = what to do, line 2 = drawn vs planned size; buttons show their keys. */
+  .plotbar { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 900; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--saffron-500); border-radius: var(--radius); box-shadow: 0 2px 10px rgba(0,0,0,.18); padding: 6px 8px 6px 12px; display: none; align-items: center; gap: 12px; font-size: .8rem; width: max-content; max-width: min(860px, calc(100% - 24px)); }
+  .plotbar.on { display: flex; }
+  .plotbar .pb-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .plotbar #plot-msg { font-weight: 600; color: var(--navy-900); }
+  .plotbar #plot-measure:empty { display: none; }
+  .plotbar .pb-btns { display: flex; gap: 6px; flex: none; }
+  .plotbar .btn { height: 28px; padding: 0 9px; font-size: .78rem; white-space: nowrap; }
+  .plotbar kbd { font: 600 .66rem var(--font); border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; margin-left: 4px; opacity: .75; line-height: 1.4; }
+  /* shown on the map after a work is placed: what was saved and the next step */
+  .legend-chip { padding: 0; }
+  .legend-chip button { background: none; border: 0; padding: 4px 10px; font: 600 .75rem var(--font); color: var(--navy-900); cursor: pointer; }
+  .legend-chip .lg-body { padding: 4px 10px 8px; border-top: 1px solid var(--line-2); }
+  .plotbar.savedbar { border-left-color: var(--green-700); flex-wrap: wrap; }
+  @media (max-width: 900px) { .plotbar { flex-wrap: wrap; } .plotbar kbd { display: none; } }
+  /* messages appear above the plotting bar, not on top of it */
+  #toast { bottom: 190px !important; }
+  .help { max-height: 55%; overflow-y: auto; padding: 12px 14px; border-top: 1px solid var(--line); background: #fafbfc; font-size: .82rem; }
+  .help b { color: var(--navy-900); }
+  .pct-ok { color: var(--green-700); font-weight: 600; } .pct-off { color: var(--amber-700); font-weight: 600; }
+  .wt { width: 100%; border-collapse: collapse; font-size: .8rem; table-layout: fixed; }
+  .wt th { position: sticky; top: 0; background: #f4f8fb; color: #6b8396; font-size: .7rem; text-transform: uppercase; letter-spacing: .3px; text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); }
+  .wt td { padding: 8px 6px; border-bottom: 1px solid var(--line-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  /* work and local names are read in full (up to two or three lines) instead of being cut off */
+  .wt td:nth-child(3), .wt td:nth-child(4) { white-space: normal; overflow-wrap: break-word; line-height: 1.3; }
+  .wt tr:hover td { background: #f8fafc; } .wt tr.sel td { background: var(--saffron-50); } .wt tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--saffron-500); }
+  .wt .ok { color: var(--green-700); font-weight: 700; text-align: right; } .wt .no { color: #9fb1bf; text-align: right; }
+  .wt .warn { color: var(--red-700); } .wt .nid { text-align: right; font-size: .74rem; overflow: visible; } .wt .nid b { color: var(--navy-700); font-family: ui-monospace, Consolas, monospace; font-size: .72rem; user-select: all; }
+  .wt .gi { border: 1px solid var(--navy-700); color: var(--navy-700); background: #fff; border-radius: 3px; font: 700 .7rem var(--font); padding: 1px 6px; cursor: pointer; }
+  .vdlg { border: 1px solid var(--line); border-radius: 8px; padding: 14px; width: 340px; } .vdlg select { margin-top: 4px; width: 100%; }
+  .gt { display: inline-block; width: 12px; text-align: center; color: #e8772e; }
+  .reflayers { position: relative; }
+  .ref-panel { position: absolute; top: 32px; left: 0; z-index: 1200; width: 300px; max-height: min(60vh, 440px); overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 8px 10px; text-align: left; }
+  .ref-panel .rg { font-size: .7rem; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 6px 0 2px; }
+  .ref-panel .check { display: flex; gap: 6px; align-items: center; font-size: .78rem; padding: 2px 0; white-space: normal !important; }
+  .ref-panel .rs { margin-left: auto; font-size: .7rem; color: var(--amber-700); white-space: nowrap; }
+  .map-tools .input { height: 28px !important; font-size: .76rem !important; max-width: 170px; }
+  .map-tools .seg button, .map-tools .btn { height: 28px; font-size: .76rem; padding: 0 8px; }
+  .map-card > .card-head { padding: 6px 10px; } .map-card > .card-head h3 { font-size: .9rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* one slim tool line across the top of the map */
+  body.focus .map-card > .card-head { left: auto !important; right: 8px !important; max-width: calc(100% - 60px) !important; padding: 3px 6px !important; }
+  body.focus .map-card .map-tools .input { max-width: 120px !important; }
+  body.focus .map-card > .card-head h3 { display: none; }
+  body.focus .map-card .map-tools { flex-wrap: nowrap !important; gap: 4px; }
+  body.focus .map-card .map-tools .check { white-space: nowrap; }
+  /* fullscreen: only the works list and the map */
+  body.fs .fx-head, body.fs .fx-ctx, body.fs .actionbar, body.fs .appbar, body.fs .context, body.fs .stepper, body.fs .gov-bar, body.fs header, body.fs footer { display: none !important; }
+  body.fs main.page { padding: 6px !important; max-width: none !important; }
+  body.fs .work-area { height: calc(100vh - 12px) !important; }
+</style>
+</head>
+<body data-shell="app" data-role="gp" data-nav="planning" data-step="4" data-prev="step3-familiarisation.html" data-prev-label="Familiarisation" data-next="step5-resolution.html" data-next-label="Continue to Gram Sabha Resolution">
+<main id="main" class="page">
+  <div class="page-head">
+    <div><h1>VGPP Mapping</h1>
+      <p>Select a work and plot it inside the GP boundary.</p></div>
+    <div class="actions"><button class="btn outline sm" type="button" id="print-list-btn" title="Print this list">Print list</button><button class="btn outline sm" type="button" id="export-list-btn" title="Download this list as a CSV file that opens in Excel">Export list</button></div>
+  </div>
+  <div class="grid work-area">
+    <aside class="card">
+      <div class="card-head"><h3>Works to plot</h3><button class="btn outline xs" type="button" id="fs-btn" title="Show only the works and the map">⛶ Fullscreen</button></div>
+      <div id="plan-tabs" hidden style="padding:10px 14px 0"><div class="seg" role="tablist" aria-label="Plan works"><button data-pt="block" class="on">Block Plan Works</button><button data-pt="gp">Panchayat Plan Works</button></div></div>
+      <div class="summary" id="summary"></div>
+      <div class="wlist"><table class="wt"><colgroup><col style="width:26px"><col style="width:16px"><col><col style="width:22%"><col style="width:86px"><col style="width:112px"></colgroup>
+        <thead><tr><th>No.</th><th></th><th>Work name</th><th>Local name</th><th style="text-align:right">Plotted</th><th style="text-align:right">NRIS ID</th></tr></thead><tbody id="wlist"></tbody></table></div>
+      <div class="help" id="help"><b>Select a work</b> from the list to plot it on the map.</div>
+    </aside>
+    <div class="card map-card" style="position:relative">
+      <div class="plotbar" id="plotbar" role="region" aria-label="Plotting"><div class="pb-text"><span id="plot-msg"></span><span id="plot-measure" aria-live="polite"></span></div><div class="pb-btns"><button class="btn outline sm" id="undo" title="Undo the last point or change (Backspace or Ctrl+Z)">Undo <kbd>⌫</kbd></button><button class="btn sm" id="finish" title="Finish the shape (Enter)">Finish <kbd>Enter</kbd></button><button class="btn sm" id="save" title="Save the shape (Enter)">Save <kbd>Enter</kbd></button><button class="btn outline sm" id="cancel" title="Cancel without saving (Esc)">Cancel <kbd>Esc</kbd></button></div></div>
+      <div class="plotbar savedbar" id="savedbar" role="status"></div>
+      <div class="card-head"><h3 id="map-title">Map</h3><div class="map-tools"><span class="reflayers"><button type="button" class="btn outline sm" id="ref-btn" aria-expanded="false" aria-controls="ref-panel" title="Map layers from NRSC Bhuvan and India-WRIS">Layers ▾</button><div class="ref-panel" id="ref-panel" hidden></div></span><select class="input" id="asset-filter" style="height:30px;width:auto;font-size:.8rem" title="Which existing assets to show on the map"><option value="all">Assets: all</option><option value="related">Assets: related to work</option><option value="water">Water bodies and water works</option><option value="infra">Rural infrastructure</option><option value="live">Livelihood</option><option value="dis">Disaster preparedness</option><option value="none">Assets: hide</option></select><label class="check small" title="Show the name of each work on the map"><input type="checkbox" id="show-labels"> Labels</label><label class="check small" id="near-wrap" hidden><input type="checkbox" id="show-near" checked> Possible nearby matches</label><button class="btn outline sm" type="button" onclick="VG.openA0('plan')" title="A0 landscape map sheet (PDF)">Print A0 map</button><div class="seg" id="base"><button class="on" data-b="sat">Satellite</button><button data-b="map">Map</button></div></div></div>
+      <div id="map" class="map"></div>
+    </div>
+  </div>
+</main>
+
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/vendor/geoman/leaflet-geoman.min.js"></script>
+<script src="assets/vendor/turf/turf.min.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/listtools.js"></script>
+<script src="assets/js/extdata.js"></script>
+<script src="assets/js/bhuvan.js"></script>
+<script>
+  /* DoRD model estimate of each work (saved with the work on the server at every save) */
+  let EST = {};
+  /* an approved plan shows the estimate saved at approval */
+  const estLine = (r) => { const e = lock.locked ? r.est : VGX.estimateOf(EST, r); return e ? ` · ${VGX.inr(e.total)} · ${VG.fmt(e.persondays)} persondays` : ''; };
+  VGX.estimates().then(x => { EST = x.items || {}; if (typeof draw === 'function') draw(); });
+  const A = VG.D.assets, poly = VG.D.boundary;
+  let req = VG.requirements(), sel = -1, drawing = null, pts = [], temp = null;
+  const m = VG.map('map');
+  const assetLayer = L.layerGroup().addTo(m);
+  /* existing assets shown while plotting: all, only those related to the selected work, a theme, or none */
+  let assetFilter = 'all', labelsOn = false, BUF = null, NRIS = {};
+  const NRIS_BUSY = new Set();
+  /* "Get ID" (as in the client's wireframe): NRIS checks the plotted work and gives a temporary work ID */
+  let VILLAGES = null;
+  /* NRIS needs the village of the work (as in the client's wireframe): pick it, then ask for the ID */
+  function pickVillage(r) {
+    return new Promise(async (done) => {
+      const gp = r.gp || VG.planKey('gp').unit;
+      if (!VILLAGES) { try { VILLAGES = (await VG.api(`data/villages/${gp}`)).items; } catch (e) { VILLAGES = []; } }
+      const dlg = document.createElement('dialog'); dlg.className = 'vdlg';
+      dlg.innerHTML = `<form method="dialog"><b>Get NRIS temporary ID</b><div class="small muted" style="margin:4px 0 8px">${esc(r.local || r.name)}</div>
+        <label class="small">Village of this work<select class="input" name="v" required>${VILLAGES.map(v => `<option value="${esc(v.lgd)}">${esc(v.name)}</option>`).join('') || '<option value="">No village list for this Panchayat</option>'}</select></label>
+        <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn outline sm" value="cancel">Cancel</button><button class="btn sm" value="ok">Get ID</button></div></form>`;
+      document.body.appendChild(dlg); dlg.showModal();
+      dlg.addEventListener('close', () => { const v = dlg.returnValue === 'ok' ? dlg.querySelector('select').value : null; dlg.remove(); done(v); });
+    });
+  }
+  async function getNrisId(id) {
+    const r = req.find(x => x.id === id), village = await pickVillage(r); if (village === null) return;
+    const k = VG.planKey(); NRIS_BUSY.add(id); draw();
+    try { await VG.pushPlan(); NRIS[id] = await VG.api('data/nris/temp-id', { method: 'POST', json: { level: k.level, unit: k.unit, fy: k.fy, work_id: id, village_lgd: village } });
+      const n = NRIS[id]; vgppToast(n.temp_id ? `NRIS temporary ID: ${n.temp_id}` : n.status === 'duplicate' ? 'NRIS found a registered asset nearby: no ID' : 'NRIS did not give an ID: ' + (n.error || '').slice(0, 120));
+    } catch (e) { vgppAlert(e.message || 'NRIS could not be reached.', 'err'); }
+    NRIS_BUSY.delete(id); draw();
+  }
+  const core = (n) => String(n || '').toLowerCase().replace(/^(construction|renovation|repair|desilting|development|creation|maintenance) of /, '').replace(/ for .*$/, '').trim();
+  /* Related assets: asset names from NRIS / eGramSwaraj differ from the 375 work names, so match on the kind of
+     thing built (road, pond, canal, check dam ...) taken from the work's name and work type. */
+  const KINDS = [['road', 'road|path|cc road|wbm|paver'], ['canal', 'canal|channel|distributar'], ['drain', 'drain|soak'], ['pond', 'pond|tank|talab|dabri'],
+    ['check dam', 'check dam|checkdam|dam|bund|anicut|gabion'], ['well', 'well|borewell|bore ?hole|hand ?pump'], ['trench', 'trench|bund'], ['plantation', 'plantation|nursery|orchard|horticul|forest|afforest'],
+    ['toilet', 'toilet|latrine|sanitary'], ['shelter', 'shelter|shed|bhavan|bhawan|building'], ['house', 'house|awas|pmay'], ['school', 'school|class ?room|anganwadi'], ['compost', 'compost|nadep|vermi|waste'],
+    ['water', 'water|recharge|harvest|reservoir'], ['crematorium', 'cremat|burial'], ['playground', 'playground|play field|stadium'], ['market', 'market|haat|storage|godown|grain']];
+  const relatedRe = (r) => { const c = VG.D.catalogue.find(x => x.id === r.cid) || {}; const text = (core(r.name) + ' ' + (c.type || '')).toLowerCase();
+    const hit = KINDS.filter(([, re]) => new RegExp(re).test(text)); return hit.length ? new RegExp(hit.map(([, re]) => re).join('|'), 'i') : new RegExp(core(r.name).replace(/[^a-z ]/g, '') || '^$', 'i'); };
+  /* photos of the existing assets closest to a plotted work (within 200 m), shown in its panel */
+  function nearPhotos(r) {
+    const g = r.line || r.area || (r.lat ? [[r.lat, r.lng]] : null), gp = VG.D.place && VG.D.place.code;
+    if (!g) return '';
+    const near = A.filter(a => a.photo && a.src !== 'local').map(a => ({ a, d: Math.min(...g.map(p => VG.dist([a.lat, a.lng], p))) }))
+      .filter(x => x.d <= 200).sort((x, y) => x.d - y.d).slice(0, 3);
+    return near.length ? `<div style="margin-top:8px"><b>Existing assets nearby</b><div class="near-photos">${near.map(x => `<a href="${VGX.photoUrl(gp, x.a.id)}" target="_blank" rel="noopener" title="${esc(x.a.work)} · ${esc(x.a.code)}">${VGX.photoImg(gp, x.a, '')}${Math.round(x.d)} m</a>`).join('')}</div></div>` : '';
+  }
+  const assetText = (a) => [a.work, a.type, a.category, a.local].join(' ');
+  function drawAssets() {
+    assetLayer.clearLayers();
+    const r = req[sel], re = r ? relatedRe(r) : null;
+    A.filter(a => assetFilter === 'all' || (assetFilter === 'related' ? !!re && re.test(assetText(a)) : assetFilter === VG.themeKey(a.theme)))
+      .forEach(a => { const mk = VG.pin(a.lat, a.lng, VG.COLORS[VG.themeKey(a.theme)], assetFilter === 'related' ? 5 : 3.5);
+        mk.bindPopup(`<b>${esc(a.work)}</b><br><span style="color:#657286">${esc(a.category || '')} · ${esc(a.code || '')}</span>${VGX.photoImg(VG.D.place && VG.D.place.code, a)}`, { maxWidth: 260 });
+        assetLayer.addLayer(labelsOn ? mk.bindTooltip(a.work, { permanent: true, direction: 'right', className: 'map-label asset' }) : mk.bindTooltip(a.work)); });
+    const n = assetLayer.getLayers().length;
+    if (assetFilter === 'related' && !r) vgppToast('Select a work in the list to see the assets related to it');
+    else if (assetFilter === 'related' && !n) vgppToast('No existing asset of this kind in the Panchayat');
+  }
+  /* a work's name on the map: on hover, or always when Labels is on */
+  const tip = (l, text) => l.bindTooltip(esc(text), labelsOn ? { permanent: true, direction: 'right', className: 'map-label' } : {});
+  const workLayer = L.layerGroup().addTo(m);
+  /* The shape of a work is fixed: DoRD's estimate template names it (Point / Line / Polygon) when there is one;
+     else the state's permissible works list (NREGA API) names it; otherwise it follows the unit of the permissible work (metres, km = line; hectare = area; numbers = point). */
+  const SHAPE = { point: 'point', line: 'line', linestring: 'line', polyline: 'line', polygon: 'area', area: 'area' };
+  const geomType = (r) => { const t = VGX.pickTemplate(EST, r.cid, r.tid), c = VG.D.catalogue.find(x => x.id === r.cid),
+      s = (t && SHAPE[String(t.shape_type || '').toLowerCase()]) || (c && SHAPE[String(c.shape || '').toLowerCase()]);
+    return s || (/Meters|Kilometers/.test(r.unit) ? 'line' : r.unit === 'Hectare' || r.unit === 'Plants' ? 'area' : 'point'); };
+
+  /* lock and block mode (B4-01..B4-12) */
+  const BLOCK = VG.mode() !== 'gp';
+  let lock = { locked: false }, tab = 'block', gpWorks = [];
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const gpLayer = L.layerGroup(), nearLayer = L.layerGroup();
+  const GREEN = '#1e9e4a';
+  function drawGpLayer() {
+    gpLayer.clearLayers();
+    gpWorks.forEach((r, i) => {
+      const o = { color: GREEN, weight: 4, fillColor: GREEN, fillOpacity: .35 };
+      const l = r.line ? L.polyline(r.line, o) : r.area ? L.polygon(r.area, o) : r.lat != null ? L.circleMarker([r.lat, r.lng], { radius: 7, color: '#fff', weight: 2, fillColor: GREEN, fillOpacity: 1 }) : null;
+      if (l) l._gpi = i;
+      if (l && labelsOn) tip(l, r.local || r.name);
+      if (l) gpLayer.addLayer(l.bindPopup(`<table class="small"><tr><td class="muted">Work</td><td><b>${esc(r.name)}</b></td></tr><tr><td class="muted">Local name</td><td>${esc(r.local || '—')}</td></tr><tr><td class="muted">Origin</td><td>Panchayat (view only)</td></tr><tr><td class="muted">Estimate</td><td>${VG.fmt(r.qty)} ${esc(VG.unitLabel(r.unit).toLowerCase())}</td></tr></table>`));
+    });
+  }
+  /* the planner's own legend: own works, existing assets by theme, the boundary */
+  const ownRows = `<div><span class="dot" style="background:#e8772e"></span>Planned work</div><div><span class="dot" style="background:#d93025"></span>Planned work with a problem</div><div class="muted">Existing assets</div>${Object.keys(VG.THEME_NAME).map(k => `<div><span class="dot" style="background:${VG.COLORS[k]}"></span>${VG.THEME_NAME[k]}</div>`).join('')}<div><span style="display:inline-block;width:12px;border-top:3px solid #d018dc;margin-right:6px;vertical-align:middle"></span>GP boundary</div><div class="muted">● point · — line · ▰ polygon</div>`;
+  const lg = L.control({ position: 'topleft' });  /* under the zoom buttons, clear of the drawing bar */
+  lg.onAdd = () => { const d = L.DomUtil.create('div', 'legend legend-chip'); d.innerHTML = `<button type="button" aria-expanded="false" title="Show or hide the map legend">Legend</button><div class="lg-body" hidden>${BLOCK ? `<div><span class="dot" style="background:${GREEN}"></span>Panchayat works (view only)</div><div><span class="dot" style="background:#e8772e"></span>Block works</div><div><span style="display:inline-block;width:12px;border-top:2px dashed #d93025;margin-right:6px"></span>Possible nearby match (≈100 m)</div><div class="muted">● point · — line · ▰ polygon</div>` : ownRows}</div>`;
+    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+    d.querySelector('button').onclick = () => showLegend(d, d.querySelector('.lg-body').hidden); return d; };
+  lg.addTo(m);
+  if (BLOCK) {
+    document.querySelector('.page-head p').textContent = 'Plot the Block works. Panchayat works (green) are view only.';
+    document.getElementById('plan-tabs').hidden = false; document.getElementById('near-wrap').hidden = false;
+    gpLayer.addTo(m); nearLayer.addTo(m);
+    document.getElementById('plan-tabs').onclick = (e) => { const b = e.target.closest('[data-pt]'); if (!b) return; tab = b.dataset.pt; document.querySelectorAll('[data-pt]').forEach(x => x.classList.toggle('on', x === b)); sel = -1; stop(); draw();
+      document.getElementById('help').innerHTML = tab === 'gp' ? '<b>Panchayat works are view only.</b> Select a row or click a green feature to see its details.' : '<b>Select a work</b> from the list to plot it on the map.'; };
+    document.getElementById('show-near').onchange = (e) => e.target.checked ? nearLayer.addTo(m) : m.removeLayer(nearLayer);
+  }
+
+  function check(r) {
+    const g = r.line || r.area || (r.lat ? [[r.lat, r.lng]] : null);
+    if (!g) return { state: 'pending' };
+    if (!insideGp(kindOf(r), g)) return { state: 'outside', msg: 'Part of this work is outside the GP boundary' };
+    const nr = nris(r, g[0]);  /* NRIS duplicate check: an asset already registered near this spot */
+    if (nr && nr.feasible === false) { const a = nr.asset || {}; return { state: 'dup', msg: `NRIS: a registered ${(a.asset_type || 'asset').toLowerCase()}${a.scheme ? ' (' + a.scheme + ')' : ''} is ${a.distance_meters != null ? Math.round(a.distance_meters) + ' m' : 'very close'} away${a.public_asset_id ? ', ID ' + a.public_asset_id : ''}` }; }
+    if (BLOCK) { const f = VG.proximity(r, [...gpWorks.map(w => ({ ...w, origin: 'Panchayat' })), ...req.map(w => ({ ...w, origin: 'Block' }))]); return f ? { state: 'near', msg: f.msg, kind: f.kind } : sizeCheck(r); }
+    { /* same permissible work within the buffer (100 m unless DoRD sets one per work) of an existing asset or another planned work, edge to edge */
+      const f = VG.dupCheck(r, req, VGX.bufferFor(BUF, r.cid));
+      if (f) return { state: 'dup', msg: f.msg }; }
+    return sizeCheck(r);
+  }
+  /* Drawn size more than ±20% off the planned quantity: flagged for the reviewer, but the plan can still be submitted. */
+  function sizeOff(r) { const v = r.mlen ? { m: r.mlen } : r.marea ? { m2: r.marea } : null, p = planned(r);
+    if (!v || !p || (v.m != null) !== (p.m != null) || !(p.m || p.m2)) return null;
+    const d = Math.round(100 * ((v.m != null ? v.m / p.m : v.m2 / p.m2) - 1)); return Math.abs(d) > TOL ? { d, v, p } : null; }
+  function sizeCheck(r) { const o = sizeOff(r); if (!o) return { state: 'ok' };
+    return { state: 'size', msg: `Drawn ${fmtSize(o.v, r.unit)} against ${fmtSize(o.p, r.unit)} planned (${o.d > 0 ? '+' : '−'}${Math.abs(o.d)}%). You can still submit; correct the drawing or the quantity in Step 2 if this is a mistake.` }; }
+  /* NRIS answers, per plotted point; asked once per point, then the list is drawn again */
+  const NR = {};
+  /* Recheck NRIS (GIZ flow, Table 11): forget the saved answer for this work's point and ask again */
+  function recheckNris(r) {
+    const g = r && (r.line || r.area || (r.lat ? [[r.lat, r.lng]] : null)); if (!g) return;
+    const gp = BLOCK ? r.gp : VG.planKey('gp').unit, k = `${gp}|${(+g[0][0]).toFixed(6)},${(+g[0][1]).toFixed(6)}`;
+    delete NR[k]; draw(); vgppToast('Checking with NRIS again');
+  }
+  function nris(r, p) {
+    const gp = BLOCK ? r.gp : VG.planKey('gp').unit;
+    if (!gp || lock.locked) return null;
+    const k = `${gp}|${(+p[0]).toFixed(6)},${(+p[1]).toFixed(6)}`;
+    if (!(k in NR)) { NR[k] = null; VGX.nrisCheck(gp, +p[0], +p[1]).then(x => { NR[k] = x; draw(); }); }
+    return NR[k];
+  }
+  const BADGE = { pending: '<span class="badge draft">Not plotted</span>', ok: '<span class="badge ok">Plotted</span>', near: '<span class="badge ok">Plotted</span>', dup: '<span class="badge ret">Possible duplicate</span>', outside: '<span class="badge ret">Outside boundary</span>', size: '<span class="badge draft">Size differs from plan</span>' };
+
+  function draw() {
+    if (BLOCK && tab === 'gp') {  /* Panchayat Plan Works: read-only list */
+      const plotted = gpWorks.filter(r => r.lat != null || r.line || r.area).length;
+      document.getElementById('summary').innerHTML = `<div><b>${gpWorks.length}</b>Total</div><div><b>${gpWorks.length - plotted}</b>Pending</div><div><b>${plotted}</b>Plotted</div>`;
+      document.getElementById('wlist').innerHTML = gpWorks.map((r, i) => `<tr data-g="${i}"><td class="muted">${i + 1}</td><td></td><td>${esc(r.name)}</td><td>${esc(r.local || '—')}</td><td class="${r.lat != null || r.line || r.area ? 'ok' : 'no'}">${r.lat != null || r.line || r.area ? 'Plotted' : '—'}</td><td class="nid muted">View only</td></tr>`).join('')
+        || '<tr><td colspan="6" class="empty"><b>No Panchayat works</b></td></tr>';
+      workLayer.clearLayers(); req.forEach(r => { const l = r.line ? L.polyline(r.line, { color: '#e8772e', weight: 4 }) : r.area ? L.polygon(r.area, { color: '#e8772e' }) : r.lat != null ? L.circleMarker([r.lat, r.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#e8772e', fillOpacity: 1 }) : null; if (l) workLayer.addLayer(tip(l, r.local || r.name)); });
+      return;
+    }
+    const st = req.map(check);
+    document.getElementById('summary').innerHTML = BLOCK
+      ? `<div><b>${req.length}</b>Total</div><div><b>${st.filter(s => s.state === 'pending').length}</b>Pending</div><div><b>${st.filter(s => s.state !== 'pending').length}</b>Plotted${st.some(s => s.state === 'size') ? ` <span class="pct-off" title="Size more than ±${TOL}% off the plan">(${st.filter(s => s.state === 'size').length} ⚠)</span>` : ''}</div>`
+      : `<div><b>${req.length}</b>Total</div><div title="Works not yet on the map"><b>${st.filter(s => s.state === 'pending').length}</b>Pending</div><div title="Works with a location on the map, flagged ones included"><b>${st.filter(s => s.state !== 'pending').length}</b>Plotted</div><div title="Plotted works that are outside the boundary, a possible duplicate, or size more than ±${TOL}% off the plan"><b style="color:var(--red-700)">${st.filter(s => s.state === 'dup' || s.state === 'outside' || s.state === 'size').length}</b>Flagged</div>`;
+    const GT = { point: '●', line: '━', area: '⬟' };
+    const sized = (r) => { const v = r.mlen ? { m: r.mlen } : r.marea ? { m2: r.marea } : null; if (!v) return 'Plotted';
+      const p = planned(r), off = p && (v.m != null) === (p.m != null) && (p.m || p.m2) ? Math.round(100 * ((v.m != null ? v.m / p.m : v.m2 / p.m2) - 1)) : null;
+      return fmtSize(v, r.unit) + (off != null && Math.abs(off) > TOL ? ` <span class="pct-off" title="${off > 0 ? '+' : '−'}${Math.abs(off)}% vs plan">⚠</span>` : ''); };
+    const nid = (r) => { const n = NRIS[r.id];
+      if (n && (n.approved_id || n.temp_id)) return `<b title="${esc(n.approved_id ? 'Approved NRIS ID' : 'Temporary NRIS ID')}">${esc(n.approved_id || n.temp_id)}</b>`;
+      if (NRIS_BUSY.has(r.id)) return '<span class="muted">Fetching…</span>';
+      if (n && n.status === 'duplicate') return `<span class="warn" title="${esc(n.error || '')}">⚠ Duplicate</span>`;
+      if (n && n.status === 'failed') return `<button class="gi" data-nid="${esc(r.id)}" title="${esc(n.error || '')}">Retry</button>`;
+      return isPlotted(r) && !lock.locked ? `<button class="gi" data-nid="${esc(r.id)}" title="Check with NRIS and get a temporary work ID">Get ID</button>` : '<span class="muted" title="Plot the work first">—</span>'; };
+    document.getElementById('wlist').innerHTML = req.map((r, i) => `<tr class="${i === sel ? 'sel' : ''}" data-i="${i}" title="${esc(r.name)}${st[i].msg ? ' · ' + esc(st[i].msg) : ''}">
+      <td class="muted">${i + 1}</td><td><span class="gt">${GT[isPlotted(r) ? kindOf(r) : geomType(r)]}</span></td><td>${st[i].msg ? '<span class="warn">⚠</span> ' : ''}${esc(r.name)}</td><td>${esc(r.local || '—')}</td>
+      <td class="${isPlotted(r) ? 'ok' : 'no'}">${isPlotted(r) ? sized(r) : '—'}</td><td class="nid">${nid(r)}${isPlotted(r) && !lock.locked ? ` <button class="gi" data-recheck="${i}" title="Ask NRIS again whether a registered asset is near this work">Recheck NRIS</button>` : ''}</td></tr>`).join('')
+      || `<tr><td colspan="6" class="empty"><b>${BLOCK ? 'No Block works yet' : 'No works yet'}</b>Add requirements in Step 2.</td></tr>`;
+    nearLayer.clearLayers();
+    if (BLOCK) req.forEach((r, i) => { if (st[i].state === 'near') { const a = r.lat != null ? [r.lat, r.lng] : (r.line || r.area)[0]; nearLayer.addLayer(L.circle(a, { radius: 100, color: st[i].kind === 'match' ? '#d93025' : '#9a5b00', weight: 2, dashArray: '6 4', fill: false, interactive: false })); } });
+    workLayer.clearLayers();
+    req.forEach((r, i) => {
+      if (mode === 'edit' && i === sel) return;  /* the work being edited is drawn by the editor */
+      const ghost = mode === 'draw' && i === sel;  /* drawn again: the old shape stays faint and dashed for reference */
+      const col = st[i].state === 'ok' || st[i].state === 'near' || st[i].state === 'size' ? '#e8772e' : '#d93025', opt = { color: col, weight: i === sel ? 6 : 4, ...(ghost ? { opacity: .45, dashArray: '8 8', weight: 3, interactive: false } : {}) };
+      let l = r.line ? L.polyline(r.line, opt) : r.area ? L.polygon(r.area, { ...opt, fillOpacity: .25 }) : r.lat ? L.circleMarker([r.lat, r.lng], { radius: i === sel ? 9 : 7, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1 }) : null;
+      if (l && ghost) workLayer.addLayer(l); else if (l) workLayer.addLayer(tip(l, r.local || r.name).on('click', () => select(i)));
+    });
+  }
+  /* Print list / Export list: the works of this plan with their plotting state (the Panchayat's, read only, on the Block's Panchayat tab) */
+  function workRows() {
+    const gp = BLOCK && tab === 'gp', list = gp ? gpWorks : req;
+    return list.map((r, i) => {
+      const plotted = isPlotted(r), c = gp ? null : check(r), n = gp ? null : NRIS[r.id];
+      const v = r.mlen ? { m: r.mlen } : r.marea ? { m2: r.marea } : null, p = planned(r);
+      const off = v && p && (v.m != null) === (p.m != null) && (p.m || p.m2) ? Math.round(100 * ((v.m != null ? v.m / p.m : v.m2 / p.m2) - 1)) : '';
+      const first = r.lat != null ? [r.lat, r.lng] : (r.line || r.area || [])[0];
+      return [i + 1, r.name, r.local || '', plotted ? { point: 'Point', line: 'Line', area: 'Area' }[kindOf(r)] : '', plotted ? 'Yes' : 'No',
+        v ? fmtSize(v, r.unit) : '', `${VG.fmt(r.qty)} ${VG.unitLabel(r.unit)}`, off === '' ? '' : `${off > 0 ? '+' : ''}${off}%`,
+        gp ? 'View only' : (c && c.msg) || (plotted ? 'OK' : 'Not plotted'),
+        n ? (n.approved_id || n.temp_id || (n.status === 'duplicate' ? 'Duplicate' : '')) : '',
+        first ? (+first[0]).toFixed(6) : '', first ? (+first[1]).toFixed(6) : ''];
+    });
+  }
+  const WORK_H = ['No.', 'Work', 'Local name', 'Plotted as', 'Plotted', 'Drawn size', 'Planned', 'Size vs plan', 'Check', 'NRIS ID', 'Latitude', 'Longitude'];
+  const workTitle = () => BLOCK ? (tab === 'gp' ? 'Panchayat plan works (mapping)' : (VG.mode() === 'district' ? 'District plan works (mapping)' : 'Block plan works (mapping)')) : 'VGPP Mapping: works';
+  VGList.wire(() => { const rows = workRows();
+    VGList.print(workTitle(), [{ heading: 'Works', headers: WORK_H, rows, note: rows.length ? `${rows.filter(r => r[4] === 'Yes').length} of ${rows.length} works plotted. Latitude/longitude is the first point of a line or area.` : '' }]); },
+    () => VGList.csv('VGPP_mapping_works', WORK_H, workRows()));
+  /* ---------- plotting and editing: Leaflet-Geoman (draw, drag vertices, add a vertex on an edge, move whole) + Turf (measure, boundary) ---------- */
+  const HELP = {
+    point: 'Click the map to place the work.',
+    line: 'Click along the route. Double-click or press Enter to finish.',
+    area: 'Click each corner. Double-click or press Enter to finish.',
+  };
+  const EDIT_HELP = 'Drag a corner to move it, drag an edge midpoint to add one, right-click a corner to delete it, drag the shape to move it.';
+  const PROB = (r) => /check dam/i.test(r.name) ? 'Place it across a stream line. Choose <b>Stream order</b> as the reference layer above the map and click the stream to read its order (India-WRIS, Strahler method).' : /farm pond/i.test(r.name) ? 'Prefer crop land on gentle slope. Use the <b>Land use</b> and <b>Slope</b> reference layers, and avoid placing it next to an existing farm pond.' : /road|canal/i.test(r.name) ? 'Follow the existing track or field boundary where possible.' : 'No location rule is defined for this work yet.';
+  const KIND_LABEL = { point: 'Point', line: 'Line', area: 'Area' };
+  const kindOf = (r) => r.line ? 'line' : r.area ? 'area' : 'point';
+  const ll = (p) => [+(+p[0]).toFixed(6), +(+p[1]).toFixed(6)];
+  /* GP boundary as a Turf polygon (lng, lat) */
+  const ring = poly.map(p => [+p[1], +p[0]]); if (ring.length && (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1])) ring.push(ring[0]);
+  const BND = ring.length >= 4 ? turf.polygon([ring]) : null;  /* no boundary loaded for this Panchayat: no check */
+  const feat = (kind, pts) => kind === 'point' ? turf.point([pts[0][1], pts[0][0]]) : kind === 'line' ? turf.lineString(pts.map(p => [p[1], p[0]]))
+    : turf.polygon([[...pts.map(p => [p[1], p[0]]), [pts[0][1], pts[0][0]]]]);
+  /* the whole shape must lie inside the boundary: every corner AND every edge */
+  function insideGp(kind, pts) {
+    if (!BND) return true;
+    try { return kind === 'point' ? turf.booleanPointInPolygon(feat(kind, pts), BND) : turf.booleanWithin(feat(kind, pts), BND); }
+    catch (e) { return pts.every(p => VG.inside(p, poly)); }
+  }
+  function measure(kind, pts) {
+    if (kind === 'line' && pts.length >= 2) return { m: turf.length(feat('line', pts), { units: 'kilometers' }) * 1000 };
+    if (kind === 'area' && pts.length >= 3) return { m2: turf.area(feat('area', pts)) };
+    return null;
+  }
+  /* Units follow the plan (Step 2): an area is always in hectares, a length in km when the work is planned in km,
+     otherwise in metres, so the drawn size and the planned size are read in the same unit. */
+  const num = (x, d) => x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmtLen = (m, unit) => (unit === 'Kilometers' || (!/Meters/.test(unit || '') && m >= 1000)) ? `${num(m / 1000, m < 100 ? 3 : 2)} km` : `${num(Math.round(m), 0)} m`;
+  const fmtArea = (m2) => { const ha = m2 / 10000; return ha >= 10 ? `${num(ha, 2)} ha` : ha >= 0.01 ? `${num(ha, 3)} ha` : `${num(ha, 4)} ha`; };
+  const fmtSize = (v, unit) => v.m != null ? fmtLen(v.m, unit) : fmtArea(v.m2);
+  /* planned size of the work in metres or square metres (from Step 2), for comparison with what is drawn */
+  const planned = (r) => r.unit === 'Kilometers' ? { m: +r.qty * 1000 } : /Meters/.test(r.unit) ? { m: +r.qty } : r.unit === 'Hectare' ? { m2: +r.qty * 10000 } : null;
+  /* drawn size against the plan as a signed difference: +12% = larger than planned, −40% = smaller; within ±20% is fine */
+  const TOL = 20;
+  function vsPlan(v, p) {
+    const d = Math.round(100 * ((v.m != null ? v.m / p.m : v.m2 / p.m2) - 1)), off = Math.abs(d) > TOL;
+    const txt = d === 0 ? 'same as plan' : `${d > 0 ? '+' : '−'}${Math.abs(d)}% vs plan`;
+    const why = off ? (d > 0 ? 'larger than planned' : 'smaller than planned') : '';
+    return `<span class="${off ? 'pct-off' : 'pct-ok'}" title="Difference between the drawn size and the planned size. Up to ±${TOL}% is acceptable; beyond that, check the drawing or correct the quantity in Step 2.">${txt}${why ? ' · ' + why : ''}</span>`;
+  }
+  function measureHtml(r, kind, pts) {
+    const v = measure(kind, pts); if (!v) return kind === 'point' ? '' : '<span class="muted">Add points to see the length or area</span>';
+    const p = planned(r), now = fmtSize(v, r.unit);
+    if (!p || (v.m != null) !== (p.m != null) || !(p.m || p.m2)) return `<b>${now}</b>`;
+    return `Drawn <b>${now}</b> · Planned <b>${fmtSize(p, r.unit)}</b> · ${vsPlan(v, p)}`;
+  }
+  const setMeasure = (html) => { document.getElementById('plot-measure').innerHTML = html || ''; };
+
+  /* after a work is placed: a clear "saved" note with the next step (next work, or on to Step 5) */
+  let justSaved = null;
+  const isPlotted = (r) => !!(r.lat != null || r.line || r.area);
+  const nextUnplotted = (from) => { for (let k = 1; k <= req.length; k++) { const j = (from + k) % req.length; if (!isPlotted(req[j])) return j; } return -1; };
+  let mapTitle0 = null;
+  function savedBar(i) {
+    const bar = document.getElementById('savedbar');
+    if (i == null || i < 0) { bar.classList.remove('on'); bar.innerHTML = ''; return; }
+    const r = req[i], st = check(r), done = req.filter(isPlotted).length, nx = nextUnplotted(i);
+    const flag = st.state === 'dup' || st.state === 'outside' || st.state === 'size' ? ` <span style="color:${st.state === 'size' ? 'var(--amber-700)' : 'var(--red-700)'}">⚠ ${esc(st.msg)}</span>` : '';
+    const next = nx >= 0
+      ? `<button class="btn sm" id="next-work">Next: ${esc((req[nx].local || req[nx].name).replace(/^(.{40}).+$/, '$1…'))} →</button>`
+      : (document.body.dataset.next ? `<a class="btn sm" href="${document.body.dataset.next}">${esc(document.body.dataset.nextLabel || 'Continue')} →</a>` : '');
+    bar.innerHTML = `<span><b style="color:var(--green-700)">✓ Location saved</b> · ${done} of ${req.length} works plotted${nx < 0 ? ', all on the map' : ''}${flag}</span>${next}<button class="btn outline sm" id="done-work">Done</button>`;
+    bar.classList.add('on');
+    const nw = document.getElementById('next-work'); if (nw) nw.onclick = () => { const j = nextUnplotted(i); if (j >= 0) { select(j); startPlot(req[j]); } };
+    document.getElementById('done-work').onclick = () => { justSaved = null; savedBar(-1); sel = -1; document.getElementById('help').innerHTML = '<b>Select a work</b> from the list to plot it on the map.'; if (mapTitle0 != null) document.getElementById('map-title').textContent = mapTitle0; draw(); };
+  }
+  function select(i) {
+    if (mode) stop();
+    if (justSaved !== (req[i] || {}).id) justSaved = null;
+    if (mapTitle0 == null) mapTitle0 = document.getElementById('map-title').textContent;
+    sel = i; const r = req[i]; if (assetFilter === 'related') setTimeout(drawAssets);
+    document.getElementById('map-title').textContent = r.local || r.name;
+    savedBar(justSaved === r.id && !lock.locked ? i : -1);
+    const plotted = isPlotted(r), kind = geomType(r), v = plotted ? measure(kind, r.line || r.area || []) : null;
+    document.getElementById('help').innerHTML = (justSaved === r.id && !lock.locked ? '<div class="notice ok small" style="margin:0 0 10px"><div><b>✓ Location saved.</b> Use the bar on the map to go to the next work, or press Done.</div></div>' : '')
+      + `<b>${esc(r.name)}</b>${(() => { const c = check(r); return c.msg && c.state !== 'near' ? `<div class="notice warn small" style="margin:6px 0"><div>⚠ ${esc(c.msg)}</div></div>` : ''; })()}${plotted && v ? `<div class="small" style="margin-top:2px">Plotted: ${measureHtml(r, kind, r.line || r.area)}</div>` : ''}
+      ${NRIS[r.id] && (NRIS[r.id].temp_id || NRIS[r.id].approved_id) ? `<div style="margin:6px 0"><b>NRIS ID:</b> <span style="font-family:ui-monospace,Consolas,monospace;user-select:all">${esc(NRIS[r.id].approved_id || NRIS[r.id].temp_id)}</span> <span class="muted">(${NRIS[r.id].approved_id ? 'approved' : 'temporary'})</span></div>` : ''}
+      <div style="margin:6px 0 0"><b>Probable location:</b> ${PROB(r)}</div>${nearPhotos(r)}
+      ${lock.locked ? `<div class="notice warn small" style="margin-top:10px"><div>${ICON.lock} Location is locked by the approved resolution.</div></div><button class="btn ghost sm" id="close-work" style="margin-top:8px">Close ✕</button>`
+        : `<div class="row" style="margin-top:10px;flex-wrap:wrap;gap:6px">
+          ${plotted ? `<button class="btn sm" id="edit-shape">${kind === 'point' ? 'Move point' : 'Edit shape'}</button><button class="btn outline sm" id="plot">Draw again</button><button class="btn danger sm" id="clear">Remove location</button>`
+            : `<button class="btn sm" id="plot">${ICON.pin} Plot on map</button>`}
+          <button class="btn ghost sm" id="close-work" style="margin-left:auto" title="Close this panel">Close ✕</button></div>`}`;
+    const pl = document.getElementById('plot'); if (pl) pl.onclick = () => startPlot(r, geomType(r));
+    const cl = document.getElementById('close-work'); if (cl) cl.onclick = () => { sel = -1; justSaved = null; savedBar(-1); document.getElementById('help').innerHTML = '<b>Select a work</b> from the list to plot it on the map.'; if (mapTitle0 != null) document.getElementById('map-title').textContent = mapTitle0; draw(); };
+    const ed = document.getElementById('edit-shape'); if (ed) ed.onclick = () => startEdit(r);
+    const c = document.getElementById('clear'); if (c) c.onclick = () => {
+      if (VG.order().includes(r.id)) { vgppAlert('This work is in the annual plan. Take it out of the annual plan in Step 5 before removing its location.'); return; }
+      if (!confirm('Remove the location of this work?')) return;
+      delete r.lat; delete r.lng; delete r.line; delete r.area; delete r.gtype; delete r.mlen; delete r.marea; VG.saveReq(req); draw(); select(i); };
+    const g = r.line || r.area || (r.lat ? [[r.lat, r.lng]] : null); if (g) m.fitBounds(L.latLngBounds(g), { maxZoom: 17, padding: [60, 60] });
+    draw();
+  }
+
+  /* ---- shared plotting state ---- */
+  let mode = null, plotKind = null, workLayerDraw = null, editLayer = null, history = [];
+  const bar = () => document.getElementById('plotbar');
+  function showLegend(d, open) { d.querySelector('.lg-body').hidden = !open; d.querySelector('button').setAttribute('aria-expanded', String(open)); }
+  function showBar(msg, buttons) {
+    document.querySelectorAll('.legend-chip').forEach(d => showLegend(d, false));  /* closed while drawing */
+    document.getElementById('plot-msg').textContent = msg;
+    ['undo', 'finish', 'save', 'cancel'].forEach(b => { document.getElementById(b).style.display = buttons.includes(b) ? '' : 'none'; });
+    bar().classList.add('on'); bar().closest('.map-card').classList.add('plotting');
+  }
+  function stop() {
+    if (m.pm.globalDrawModeEnabled()) m.pm.disableDraw();
+    if (editLayer) { editLayer.pm.disable(); m.removeLayer(editLayer); editLayer = null; }
+    mode = null; plotKind = null; workLayerDraw = null; history = []; setMeasure('');
+    bar().classList.remove('on'); bar().closest('.map-card').classList.remove('plotting'); m.getContainer().style.cursor = '';
+    draw();
+  }
+  const SNAP = { snappable: true, snapDistance: 14 };
+  const DRAW_STYLE = { color: '#ffb300', weight: 4, dashArray: '6 4', fillOpacity: .15 };
+  function startPlot(r, kind) {
+    if (lock.locked) { vgppAlert(lock.message); return; }
+    if (mode) stop();
+    kind = kind || geomType(r); mode = 'draw'; plotKind = kind; savedBar(-1);
+    showBar(HELP[kind], kind === 'point' ? ['cancel'] : ['undo', 'finish', 'cancel']); draw();
+    setMeasure(kind === 'point' ? '' : measureHtml(r, kind, []));
+    m.pm.enableDraw(kind === 'point' ? 'CircleMarker' : kind === 'line' ? 'Line' : 'Polygon',
+      { ...SNAP, tooltips: false, finishOn: kind === 'point' ? null : 'dblclick', allowSelfIntersection: false, templineStyle: DRAW_STYLE, hintlineStyle: { color: '#ffb300', dashArray: '4 4' }, pathOptions: DRAW_STYLE });
+  }
+  m.on('pm:drawstart', ({ workingLayer }) => {
+    workLayerDraw = workingLayer;
+    /* a corner outside the boundary is taken back at once */
+    workingLayer.on('pm:vertexadded', (e) => {
+      const p = ll([e.latlng.lat, e.latlng.lng]);
+      if (!insideGp('point', [p])) { vgppToast('That point is outside the GP boundary'); const d = m.pm.Draw[plotKind === 'line' ? 'Line' : 'Polygon']; d && d._removeLastVertex && d._removeLastVertex(); }
+      liveMeasure();
+    });
+  });
+  /* live length / area while drawing: the corners so far plus the mouse position */
+  function liveMeasure(cursor) {
+    if (mode !== 'draw' || !workLayerDraw || plotKind === 'point' || sel < 0) return;
+    const pts = workLayerDraw.getLatLngs().map(p => [p.lat, p.lng]); if (cursor) pts.push([cursor.lat, cursor.lng]);
+    setMeasure(measureHtml(req[sel], plotKind, pts));
+  }
+  m.on('mousemove', (e) => { if (mode === 'draw') liveMeasure(e.latlng); });
+  m.on('pm:create', ({ layer }) => {
+    const r = req[sel], kind = plotKind; m.removeLayer(layer);
+    const pts = kind === 'point' ? [ll([layer.getLatLng().lat, layer.getLatLng().lng])] : (kind === 'area' ? layer.getLatLngs()[0] : layer.getLatLngs()).map(p => ll([p.lat, p.lng]));
+    if (!r) { stop(); return; }
+    if (!insideGp(kind, pts)) { vgppToast('Part of the work crosses the GP boundary. Draw it again inside the boundary.'); startPlot(r, kind); return; }
+    saveGeom(r, kind, pts);
+  });
+  function saveGeom(r, kind, pts) {
+    delete r.lat; delete r.lng; delete r.line; delete r.area; delete r.mlen; delete r.marea;
+    if (kind === 'point') { r.lat = pts[0][0]; r.lng = pts[0][1]; } else if (kind === 'line') r.line = pts; else r.area = pts;
+    const v = measure(kind, pts); if (v && v.m != null) r.mlen = Math.round(v.m); if (v && v.m2 != null) r.marea = Math.round(v.m2);
+    if (kind !== geomType({ unit: r.unit })) r.gtype = kind; else delete r.gtype;
+    VG.saveReq(req); justSaved = r.id; const i = sel; stop(); select(i);
+  }
+  document.getElementById('finish').onclick = () => {
+    if (mode !== 'draw') return; const pts = workLayerDraw ? workLayerDraw.getLatLngs() : [];
+    if (pts.length < (plotKind === 'line' ? 2 : 3)) { vgppToast(plotKind === 'line' ? 'A line needs at least 2 points.' : 'An area needs at least 3 corners.'); return; }
+    const d = m.pm.Draw[plotKind === 'line' ? 'Line' : 'Polygon']; d._finishShape();
+  };
+  document.getElementById('undo').onclick = () => {
+    if (mode === 'draw') { const d = m.pm.Draw[plotKind === 'line' ? 'Line' : 'Polygon']; d && d._removeLastVertex && d._removeLastVertex(); liveMeasure(); return; }
+    if (mode === 'edit' && history.length > 1) { history.pop(); restoreShape(history[history.length - 1]); }
+  };
+
+  /* ---- edit an existing shape in place ---- */
+  const shapePts = () => plotKind === 'point' ? [ll([editLayer.getLatLng().lat, editLayer.getLatLng().lng])] : (plotKind === 'area' ? editLayer.getLatLngs()[0] : editLayer.getLatLngs()).map(p => ll([p.lat, p.lng]));
+  const EDIT_OPTS = { ...SNAP, allowSelfIntersection: false, removeVertexOn: 'contextmenu', draggable: true };
+  function restoreShape(pts) {
+    editLayer.pm.disable();
+    if (plotKind === 'point') editLayer.setLatLng(pts[0]); else editLayer.setLatLngs(plotKind === 'area' ? [pts] : pts);
+    editLayer.pm.enable(EDIT_OPTS); afterEdit(false);
+  }
+  function afterEdit(record = true) {
+    const pts = shapePts(); if (record) history.push(pts);
+    const ok = insideGp(plotKind, pts);
+    editLayer.setStyle({ color: ok ? '#ffb300' : '#d93025' });
+    const size = plotKind === 'point' ? '' : measureHtml(req[sel], plotKind, pts);
+    setMeasure(size + (ok ? '' : `${size ? ' · ' : ''}<span style="color:var(--red-700);font-weight:600">⚠ Outside the GP boundary</span>`));
+    document.getElementById('undo').disabled = history.length < 2;
+  }
+  function startEdit(r) {
+    if (lock.locked) { vgppAlert(lock.message); return; }
+    if (mode) stop();
+    mode = 'edit'; plotKind = kindOf(r); savedBar(-1);
+    const style = { color: '#ffb300', weight: 4, fillOpacity: .15 };
+    editLayer = plotKind === 'point' ? L.circleMarker([r.lat, r.lng], { radius: 9, color: '#fff', weight: 2, fillColor: '#ffb300', fillOpacity: 1 })
+      : plotKind === 'line' ? L.polyline(r.line, style) : L.polygon(r.area, style);
+    editLayer.addTo(m); editLayer.pm.enable(EDIT_OPTS);
+    editLayer.on('pm:markerdrag pm:drag', () => afterEdit(false));
+    editLayer.on('pm:edit pm:vertexadded pm:vertexremoved pm:dragend', () => afterEdit(true));
+    history = [shapePts()];
+    showBar(plotKind === 'point' ? 'Drag the point to its new place, then press Save.' : EDIT_HELP, ['undo', 'save', 'cancel']);
+    afterEdit(false); draw();
+  }
+  document.getElementById('save').onclick = () => {
+    if (mode !== 'edit' || !editLayer) return;
+    const pts = shapePts(), r = req[sel];
+    if (!insideGp(plotKind, pts)) { vgppToast('Part of the work is outside the GP boundary. Move it inside before saving.'); return; }
+    if (plotKind === 'area' && turf.area(feat('area', pts)) < 1) { vgppToast('The area is too small. Spread the corners out.'); return; }
+    const kind = plotKind; editLayer.pm.disable(); m.removeLayer(editLayer); editLayer = null; saveGeom(r, kind, pts);
+  };
+  document.getElementById('cancel').onclick = () => { const i = sel; stop(); if (i >= 0) select(i); };
+  /* Keyboard while plotting: Backspace / Delete / Ctrl+Z = undo the last point (or the last edit), Enter = finish (or save), Esc = cancel.
+     Ignored while typing in a box or when a dialog is open, so the keys keep their normal meaning there. */
+  document.addEventListener('keydown', (e) => {
+    if (!mode || e.altKey || e.metaKey) return;
+    const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || document.querySelector('dialog[open]')) return;
+    const click = (id) => { const b = document.getElementById(id); e.preventDefault(); if (b.style.display !== 'none' && !b.disabled) b.click(); };
+    if (e.key === 'Escape') click('cancel');
+    else if (e.key === 'Enter' && !e.ctrlKey && !e.repeat) click(mode === 'edit' ? 'save' : 'finish');
+    else if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey || (e.ctrlKey && (e.key === 'z' || e.key === 'Z'))) click('undo');
+  });
+
+  /* ---- go to coordinates (latitude, longitude or longitude, latitude) ---- */
+  let gotoMark = null;
+  function gotoCoords() {
+    const nums = (document.getElementById('goto').value.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+    if (nums.length < 2) { vgppToast('Type two numbers, for example 20.2566, 81.2989'); return; }
+    let [a, b] = nums; if (a > 60 && b < 40) [a, b] = [b, a];  /* India: latitude 6–38, longitude 68–98 */
+    if (!(a >= 6 && a <= 38 && b >= 68 && b <= 98)) { vgppToast('Those coordinates are not in India'); return; }
+    gotoMark && m.removeLayer(gotoMark);
+    gotoMark = L.circleMarker([a, b], { radius: 10, color: '#0b6094', weight: 3, fill: false }).addTo(m).bindTooltip(`${a.toFixed(6)}, ${b.toFixed(6)}`).openTooltip();
+    m.setView([a, b], 17);
+    if (!insideGp('point', [[a, b]])) vgppToast('That spot is outside the GP boundary');
+  }
+  /* fullscreen: only the works list and the map, as large as the screen allows */
+  document.getElementById('fs-btn').onclick = () => {
+    const on = !document.body.classList.contains('fs');
+    document.body.classList.toggle('fs', on);
+    try { on ? document.documentElement.requestFullscreen && document.documentElement.requestFullscreen() : document.fullscreenElement && document.exitFullscreen(); } catch (e) { /* the browser may refuse; the layout still changes */ }
+    document.getElementById('fs-btn').textContent = on ? '✕ Exit fullscreen' : '⛶ Fullscreen';
+    setTimeout(() => m.invalidateSize(), 250);
+  };
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('fs')) document.getElementById('fs-btn').click(); });
+
+  /* the same layers as Step 3, any number at once */
+  const refOn = new Set(), refPanel = document.getElementById('ref-panel'), refBtn = document.getElementById('ref-btn');
+  refPanel.innerHTML = [...new Set(BHUVAN.LAYERS.map(l => l.group))].map(g => `<div class="rg">${g}</div>` + BHUVAN.LAYERS.filter(l => l.group === g).map(d =>
+    `<label class="check" data-row="${d.id}"><input type="checkbox" value="${d.id}"> <span>${d.title}</span><span class="rs"></span></label>`).join('')).join('');
+  const refRow = (id) => refPanel.querySelector(`[data-row="${id}"]`);
+  const refStatus = (id, st) => { const el = refRow(id); if (!el) return;
+    el.querySelector('.rs').textContent = !refOn.has(id) ? '' : st === 'loading' ? 'loading…' : st === 'error' ? 'not responding' : st === 'partial' ? 'some missing' : ''; };
+  const refCount = () => { refBtn.textContent = refOn.size ? `Layers (${refOn.size}) ▾` : 'Layers ▾'; };
+  refBtn.onclick = () => { refPanel.hidden = !refPanel.hidden; refBtn.setAttribute('aria-expanded', String(!refPanel.hidden)); };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.reflayers')) { refPanel.hidden = true; refBtn.setAttribute('aria-expanded', 'false'); } });
+  refPanel.onchange = (e) => { const id = e.target.value, l = BHUVAN.layer(id, refStatus);
+    if (e.target.checked) { refOn.add(id); l.addTo(m); } else { refOn.delete(id); m.removeLayer(l); refStatus(id, 'ok'); }
+    refCount(); m.vg.bnd.bringToFront(); };
+  BHUVAN.available().then(av => { if (!av) return; BHUVAN.LAYERS.forEach(d => { if (av[d.id]) return;
+    const el = refRow(d.id), cb = el.querySelector('input'); if (cb.checked) { cb.checked = false; refOn.delete(d.id); m.removeLayer(BHUVAN.layer(d.id)); refCount(); }
+    cb.disabled = true; el.style.opacity = .55; el.querySelector('.rs').textContent = av._offline.includes(d.id) ? 'server not reachable' : 'not available here'; }); });
+  /* map click: "what is here?" in the reference layer (drawing and editing are handled by the editor) */
+  m.on('click', async (e) => {
+    if (mode) return;
+    if (!refOn.size) return;
+    const pop = L.popup().setLatLng(e.latlng).setContent('<span class="muted">Reading the map layer…</span>').openOn(m);
+    pop.setContent((await BHUVAN.identify(m, e.latlng, [...refOn])) || '<span class="muted">No mapped feature at this spot.</span>');
+  });
+  document.getElementById('wlist').onclick = (e) => {
+    const g = e.target.closest('[data-nid]'); if (g) { e.stopPropagation(); getNrisId(g.dataset.nid); return; }
+    const rc = e.target.closest('[data-recheck]'); if (rc) { e.stopPropagation(); recheckNris(req[+rc.dataset.recheck]); return; }
+    const w = e.target.closest('tr[data-i],tr[data-g]'); if (!w) return;
+    if (w.dataset.g !== undefined) {  /* Panchayat work: zoom and show its details, read only */
+      const r = gpWorks[+w.dataset.g], g = r.line || r.area || (r.lat != null ? [[r.lat, r.lng]] : null);
+      if (!g) { vgppToast('This Panchayat work is not plotted yet'); return; }
+      m.fitBounds(L.latLngBounds(g), { maxZoom: 17, padding: [60, 60] });
+      gpLayer.eachLayer(l => { if (l._gpi === +w.dataset.g) l.openPopup(); }); return;
+    }
+    select(+w.dataset.i);
+  };
+  document.getElementById('asset-filter').onchange = (e) => { assetFilter = e.target.value; drawAssets(); };
+  document.getElementById('show-labels').onchange = (e) => { labelsOn = e.target.checked; drawAssets(); if (BLOCK) drawGpLayer(); draw(); };
+  drawAssets();
+  VGX.buffers().then(b => { BUF = b; draw(); });
+  document.getElementById('base').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#base button').forEach(x => x.classList.toggle('on', x === b)); m.vg.setBase(b.dataset.b); };
+  draw();
+  (async () => {
+    const k = VG.planKey(); VGX.nrisWorks(k.level, k.unit, k.fy).then(x => { NRIS = x; draw(); });
+    const st = await VG.planState();
+    if (st) { lock = st.lock; req = VG.requirements(); VG.lockBanner(lock); }
+    if (BLOCK) { gpWorks = (await VG.panchayatPlan()).works; drawGpLayer(); }
+    draw();
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Select Panchayat | VGPP – Block Planning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  /* Phase 3, Screen 02: Select Panchayat (SP-01 .. SP-08) */
+  .sp { display: grid; grid-template-columns: 1fr 1.05fr; max-width: 1000px; margin: 28px auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: 0 8px 30px rgba(14,39,71,.08); }
+  .sp .side { background: linear-gradient(160deg, #1d4b80, #2f6eaa); color: #fff; padding: 34px 32px; display: flex; flex-direction: column; }
+  .sp .side .k { font: 700 .8rem var(--font); letter-spacing: 1.2px; color: #ffcf9e; }
+  .sp .side h2 { font-size: 1.7rem; line-height: 1.2; margin: 8px 0 12px; }
+  .sp .side p { color: #dbe7f5; font-size: .9rem; margin: 0; }
+  .sp .side .foot { margin-top: auto; display: flex; justify-content: space-between; font-size: .8rem; letter-spacing: .8px; color: #c7d7ea; padding-top: 24px; }
+  .sp .form { padding: 28px 30px 22px; display: flex; flex-direction: column; }
+  .sp .stepk { font: 700 .8rem var(--font); letter-spacing: 1px; color: var(--saffron-600); }
+  .sp h1 { margin: 2px 0 2px; font-size: 1.35rem; color: var(--navy-900); }
+  .sp .sub { color: var(--muted); font-size: .86rem; margin: 0 0 14px; }
+  .signed { display: flex; justify-content: space-between; gap: 10px; background: var(--navy-50); border: 1px solid #c4d4e8; border-radius: var(--radius); padding: 9px 12px; font-size: .82rem; margin-bottom: 14px; }
+  .signed b { color: var(--navy-900); } .signed code { color: var(--navy-700); }
+  .lbl { font: 700 .8rem var(--font); letter-spacing: .8px; color: var(--muted); margin-bottom: 6px; }
+  .gp-tbl { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 10px; overflow: hidden; }
+  .gp-head, .gp-row { display: grid; grid-template-columns: 26px 1fr 110px 110px; gap: 8px; align-items: center; padding: 8px 12px; }
+  .gp-head { background: #f4f6f9; font: 700 .8rem var(--font); letter-spacing: .6px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .gp-list { max-height: 280px; overflow: auto; }
+  .gp-row { border-bottom: 1px solid var(--line-2); cursor: pointer; font-size: .88rem; }
+  .gp-row:last-child { border-bottom: 0; }
+  .gp-row:hover { background: #f8fafc; }
+  .gp-row.on { background: var(--saffron-50); }
+  .gp-row.off { color: #9aa5b4; cursor: not-allowed; }
+  .gp-row input { accent-color: var(--navy-700); width: 16px; height: 16px; margin: 0; }
+  .chip { font: 700 .8rem var(--font); letter-spacing: .5px; border-radius: 10px; padding: 2px 9px; justify-self: start; }
+  .chip.Active { background: var(--green-50); color: var(--green-700); border: 1px solid #b5dcc1; }
+  .chip.na { background: #eef0f3; color: #7a8594; border: 1px solid #d6dbe2; }
+  .sp .go { margin-top: 16px; height: 42px; width: 100%; }
+  .sp .alt { margin-top: 12px; font-size: .84rem; }
+  @media (max-width: 900px) { .sp { grid-template-columns: 1fr; margin: 12px; } }
+  @media (max-width: 700px) { .sp { grid-template-columns: minmax(0, 1fr); margin: 12px; } .sp .side { padding: 20px; } }
+</style>
+</head>
+<body data-shell="app" data-role="block" data-nav="select" data-context='<span>Financial Year <b>2027–28</b></span>'>
+<main id="main" class="page">
+  <div class="sp">
+    <div class="side">
+      <div class="k">VGPP</div>
+      <h2>Planning &amp; Governance Platform</h2>
+      <p>Block planning works inside one Gram Panchayat at a time. Choose the Panchayat whose map you want to plan on. Panchayat works stay visible and read-only.</p>
+      <div class="foot"><span>GIS PLANNING SYSTEM</span><span>● SECURE SESSION</span></div>
+    </div>
+    <div class="form">
+      <div class="stepk">STEP 2 OF 2</div>
+      <h1 id="sp01">Select Panchayat</h1>
+      <p class="sub" id="sub">Choose the Gram Panchayat you want to access in your block.</p>
+      <div class="signed" id="sp02" role="status"><span>Signed in as <b id="who">Block Approver</b></span><code id="uname"></code></div>
+      <div id="blk-field" hidden style="margin-bottom:10px"><label class="lbl" for="blk">BLOCK​</label><select class="input" id="blk"><option value="">Select a block​</option></select></div>
+      <label class="lbl" for="q">GRAM PANCHAYAT</label>
+      <div class="search"><span class="s-ic"></span><input class="input" id="q" placeholder="Search Panchayat by name or code" autocomplete="off"></div>
+      <div class="gp-tbl">
+        <div class="gp-head" id="sp04"><span></span><span>NAME</span><span>CODE</span><span>STATUS</span></div>
+        <div class="gp-list" id="list" role="radiogroup" aria-labelledby="sp01"><div class="empty"><span class="small">Loading Panchayats…</span></div></div>
+      </div>
+      <p class="small muted" id="na-note" hidden style="margin:8px 0 0">Panchayats marked “Not assigned” cannot be planned yet, because their boundary and asset map data are not loaded. Ask the District team to add them.</p>
+      <div class="notice err" id="err" role="alert" hidden style="margin-top:12px"><div></div></div>
+      <button class="btn go" id="go" type="button" disabled>Continue →</button>
+      <a class="alt" href="login.html" id="other">← Sign in with a different account</a>
+    </div>
+  </div>
+</main>
+<script src="assets/js/shell.js"></script>
+<script>
+  document.querySelector('.s-ic').outerHTML = ICON.search;
+  let items = [], pick = null;
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const err = (m) => { const e = document.getElementById('err'); e.hidden = !m; e.querySelector('div').textContent = m || ''; };
+  function draw() {
+    const q = document.getElementById('q').value.trim().toLowerCase();
+    const blk = document.getElementById('blk'), need = !document.getElementById('blk-field').hidden;
+    if (need && !blk.value) { document.getElementById('list').innerHTML = '<div class="empty"><b>Select a block​ first</b>Its Panchayats are listed here.</div>'; document.getElementById('go').disabled = true; return; }
+    const rows = items.filter(p => (!need || p.code.startsWith(blk.value)) && (!q || (p.name + ' ' + p.code).toLowerCase().includes(q)));
+    document.getElementById('list').innerHTML = rows.map(p => `<label class="gp-row ${pick === p.code ? 'on' : ''} ${p.active ? '' : 'off'}">
+        <input type="radio" name="gp" value="${p.code}" ${pick === p.code ? 'checked' : ''} ${p.active ? '' : 'disabled'} aria-label="${esc(p.name)} (${p.status})">
+        <span>${esc(p.name)}</span><span class="small">${p.code}</span>
+        <span class="chip ${p.active ? 'Active' : 'na'}">${p.status.toUpperCase()}</span></label>`).join('')
+      || '<div class="empty"><b>No Panchayat matches</b>Try another name or code.</div>';
+    document.getElementById('go').disabled = !pick;
+  }
+  document.getElementById('q').oninput = draw;
+  document.getElementById('blk').onchange = () => { pick = null; err(''); draw(); };
+  document.getElementById('list').onchange = (e) => { pick = e.target.value; err(''); draw(); };
+  document.getElementById('other').onclick = (e) => {
+    e.preventDefault();
+    VG.api('auth/logout', { method: 'POST' }).catch(() => null).finally(() => { sessionStorage.removeItem('vgpp.user'); location.href = 'login.html'; });
+  };
+  document.getElementById('go').onclick = async () => {
+    const b = document.getElementById('go'); b.disabled = true; b.textContent = 'Opening…';
+    try {
+      await VG.api('block/select-panchayat', { method: 'POST', json: { gp_code: pick } });
+      const me = await VG.api('auth/me'); sessionStorage.setItem('vgpp.user', JSON.stringify(me));  // planning Panchayat is kept in the server session
+      location.href = 'step1-assets.html';
+    } catch (x) { err(x.message); b.textContent = 'Continue →'; b.disabled = false; }  // rejected: stay on the list with the message
+  };
+  (async () => {
+    try {
+      const me = await VG.api('auth/me');
+      sessionStorage.setItem('vgpp.user', JSON.stringify(me));
+      if (me.role !== 'block' && me.role !== 'district') { err('Select Panchayat is for Block and District planners. Sign in with a Block or District account.'); return; }
+      document.getElementById('who').textContent = me.name; document.getElementById('uname').textContent = me.username;
+      const d = await VG.api('block/panchayats');
+      const nAct = d.items.filter(i => i.active).length; document.getElementById('sub').textContent = `Choose the Gram Panchayat you want to access in ${d.block} block (${d.count} Panchayats, ${nAct} ready for planning).`; document.getElementById('na-note').hidden = nAct === d.count;
+      items = d.items; pick = me.planning_gp ? me.planning_gp.code : null;
+      if (d.district) {
+        document.getElementById('sub').textContent = `Select a block​ of ${d.block} district, then the Gram Panchayat to plan in.`;
+        const blk = document.getElementById('blk'); document.getElementById('blk-field').hidden = false;
+        (d.blocks || []).forEach(b => blk.add(new Option(b.name, b.code)));
+        if (pick) blk.value = pick.slice(0, 7);
+      }
+      draw();
+    } catch (x) {
+      if (x.status === 401) { location.href = 'login.html?next=block-select.html'; return; }
+      err(x.message === 'network' ? 'The VGPP server could not be reached.' : x.message);
+    }
+  })();
+</script>
+</body>
+</html>

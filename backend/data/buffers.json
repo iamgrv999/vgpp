@@ -1,0 +1,5 @@
+{
+  "_about": "Buffer distance in metres used to flag a planned work that is within this distance, edge to edge, of an existing asset or another planned work of the same permissible work (GIZ process flow 9.4.3: 100 m). default_m applies to every work not listed in by_work. by_work keys are permissible-work catalogue ids (as text), for example \"166\": 25. Edit this file when DoRD shares the buffer for each asset type; no restart is needed.",
+  "default_m": 100,
+  "by_work": {}
+}

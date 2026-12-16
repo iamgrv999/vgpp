@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning Dashboard | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  /* Layout and look of the client's wireframe dashboard: left sidebar, slim top bar, compact cards */
+  .wf { display: flex; min-height: calc(100vh - 200px); background: #f1f7fb; font-family: Arial, Helvetica, sans-serif; color: #36516a; border-top: 1px solid #e1edf4; }
+  .wf-side { width: 213px; flex: none; background: #f3f8fb; border-right: 1px solid #e1edf4; }
+  .wf-brand { display: flex; align-items: center; gap: 10px; height: 68px; padding: 0 16px; }
+  .wf-brand .lg { width: 31px; height: 31px; border-radius: 6px; background: #075b91; color: #fff; display: grid; place-items: center; font: 700 12px Arial; }
+  .wf-brand b { display: block; font-size: 12px; color: #3b5870; } .wf-brand small { display: block; margin-top: 3px; font-size: 10px; color: #94a9b8; }
+  .wf-nav { padding: 0 12px; display: grid; gap: 2px; }
+  .wf-nav button { display: flex; align-items: center; gap: 10px; height: 34px; width: 100%; border: 0; border-radius: 5px; background: none; padding: 0 11px; font: 600 12px Arial; color: #7b90a2; cursor: pointer; text-align: left; }
+  .wf-nav button:hover { background: #eaf5fc; } .wf-nav button.on { background: #eaf5fc; color: #176a9d; }
+  .wf-nav svg { width: 14px; height: 14px; flex: none; } .wf-nav .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wf-nav .c { border-radius: 999px; background: #fff0ed; color: #b64d37; font-size: 10px; padding: 0 6px; line-height: 16px; }
+  .wf-nav .c.b { background: #e8f5fc; color: #176a9d; }
+  .wf-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .wf-top { height: 52px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 18px; border-bottom: 1px solid #e5eef4; background: #fff; font-size: 11px; }
+  .wf-top .fy { font-weight: 700; color: #347aaa; } .wf-top .sync { color: #879db0; margin-left: 14px; }
+  .wf-in { padding: 13px 18px 18px; }
+  .wf-note { display: block; margin-bottom: 8px; border: 1px solid #b6d8e9; background: #eaf6fc; border-radius: 4px; padding: 8px 14px; font-size: 11px; font-weight: 700; color: #245d82; text-decoration: none; }
+  .wf-note:hover { background: #dff1fa; }
+  .wf-info { display: flex; gap: 8px; align-items: center; background: #e8f5fc; border-radius: 5px; padding: 8px 14px; font-size: 11px; color: #6e8a9f; }
+  .wf-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; margin-top: 16px; }
+  .wf-kpi { position: relative; min-height: 112px; border: 1px solid #dfeaf1; border-radius: 9px; background: #fff; padding: 20px 14px 12px; box-shadow: 0 1px 1px rgba(43,85,112,.08); }
+  .wf-kpi h2 { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: #93a9ba; }
+  .wf-kpi .ic { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; background: #eaf5fc; color: #0b6da7; }
+  .wf-kpi .ic svg { width: 16px; height: 16px; } .wf-kpi.o .ic { background: #fff3e8; color: #f5822d; } .wf-kpi.g .ic { background: #eaf7ef; color: #229c69; } .wf-kpi.r .ic { background: #fff0ed; color: #d85a50; }
+  .wf-kpi .v { margin-top: 18px; font: 700 22px ui-monospace, Consolas, monospace; color: #234962; }
+  .wf-kpi .d { margin-top: 7px; font-size: 10px; color: #8399ac; }
+  .wf-card { margin-top: 16px; border: 1px solid #dfeaf1; border-radius: 9px; background: #fff; padding: 18px; box-shadow: 0 1px 1px rgba(43,85,112,.08); }
+  .wf-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; color: #91a7b9; text-transform: uppercase; }
+  .wf-card h3 { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: #365771; }
+  .wf-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  .wf-step { display: grid; grid-template-columns: 25px minmax(0,1fr) 70px; gap: 10px; align-items: center; margin-top: 12px; }
+  .wf-step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #e8f5fc; color: #2274a8; font-size: 11px; font-weight: 700; }
+  .wf-step .n.ok { background: #229c69; color: #fff; }
+  .wf-step .lb { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; } .wf-step .lb span { font-weight: 600; color: #476782; } .wf-step .lb b { font-family: ui-monospace, Consolas, monospace; color: #42617b; }
+  .wf-bar { margin-top: 5px; height: 5px; border-radius: 3px; background: #d6e6ef; overflow: hidden; } .wf-bar i { display: block; height: 100%; background: #08649a; border-radius: 3px; }
+  .wf-step a { font-size: 10px; text-align: right; color: #0b6094; }
+  .wf-alert { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; text-decoration: none; }
+  .wf-alert .ic { width: 28px; height: 28px; flex: none; border-radius: 6px; display: grid; place-items: center; }
+  .wf-alert .ic svg { width: 15px; height: 15px; }
+  .wf-alert .ic.p { background: #fff4e9; color: #ed982e; } .wf-alert .ic.r { background: #fff0ed; color: #d85a50; } .wf-alert .ic.g { background: #eaf8f0; color: #249a69; } .wf-alert .ic.b { background: #eaf5fc; color: #0b6da7; }
+  .wf-alert b { display: block; font-size: 12px; color: #4b6a83; } .wf-alert small { display: block; margin-top: 3px; font-size: 10px; color: #8ca1b4; }
+  .wf-tbl { border: 1px solid #dce8f0; border-radius: 8px; overflow: hidden; background: #fff; }
+  .wf-tbl .hd { background: #eaf5fb; border-bottom: 1px solid #dce8f0; padding: 12px 16px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .wf-tbl .hd h1 { margin: 0; font-size: 14px; color: #214b69; } .wf-tbl .hd p { margin: 4px 0 0; font-size: 11px; color: #7892a5; }
+  .wf-tbl table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .wf-tbl thead th { background: #073f65; color: #fff; text-align: left; padding: 10px 12px; font-weight: 700; white-space: nowrap; }
+  .wf-tbl td { padding: 10px 12px; border-bottom: 1px solid #e8eff4; vertical-align: top; }
+  .wf-tbl tr.ret td { background: #fffaf8; } .wf-tbl tr.sub td { background: #f8fbfd; }
+  .wf-tbl .empty { padding: 36px; text-align: center; color: #7892a5; }
+  .pill { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; border: 1px solid #dce8f0; background: #f4f6f9; color: #536b80; white-space: nowrap; }
+  .pill.approved, .pill.Submitted { background: #eaf8f0; border-color: #b5dcc1; color: #1b7a4b; }
+  .pill.pending_block, .pill.pending_district, .pill.Approved, .pill.Pending, .pill.Ready { background: #eaf5fc; border-color: #c4d4e8; color: #176a9d; }
+  .pill.returned, .pill.correcting { background: #fff4e9; border-color: #f0d49a; color: #b0681a; } .pill.rejected { background: #fff0ed; border-color: #efb9b5; color: #b64d37; }
+  .flow { display: inline-flex; gap: 3px; align-items: center; font-size: 10px; color: #8399ac; }
+  .flow span { padding: 1px 6px; border-radius: 3px; background: #eef2f6; } .flow span.at { background: #0b6094; color: #fff; } .flow span.ok { background: #eaf8f0; color: #1b7a4b; }
+  .wf-link { color: #0b6094; font-weight: 700; text-decoration: underline; cursor: pointer; background: none; border: 0; font-size: 11px; padding: 0; }
+  .pipe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
+  .pipe div { border: 1px solid #e0ecf2; border-radius: 9px; background: #f8fbfd; padding: 14px; text-align: center; }
+  .pipe b { display: block; font: 700 22px ui-monospace, Consolas, monospace; color: #146ea9; } .pipe small { display: block; margin-top: 6px; font-size: 10px; color: #7892a5; }
+  .pipe .o b { color: #ff812b; } .pipe .g b { color: #1a9b66; } .pipe .r b { color: #d85a50; }
+  @media (max-width: 1100px) { .wf-kpis { grid-template-columns: repeat(2, 1fr); } .wf-grid { grid-template-columns: 1fr; } .pipe { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body data-shell="app" data-role="gp" data-nav="dashboard">
+<main id="main">
+  <div class="wf">
+    <aside class="wf-side" aria-label="Dashboard navigation">
+      <div class="wf-brand"><span class="lg">VG</span><div><b id="gp-name">Gram Panchayat</b><small>5-step planning</small></div></div>
+      <nav class="wf-nav" aria-label="Dashboard sections">
+        <button type="button" data-sec="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="t">Overview</span></button>
+        <button type="button" data-sec="resolutions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span class="t">My Resolutions</span><span class="c b" id="n-res" hidden></span></button>
+        <button type="button" data-sec="returned"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg><span class="t">Returned / rejected works</span><span class="c" id="n-ret" hidden></span></button>
+        <button type="button" data-sec="pipeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><path d="M7 6.5 17 11M7 17.5 17 13"/></svg><span class="t">Approval Pipeline</span></button>
+      </nav>
+    </aside>
+    <div class="wf-body">
+      <div class="wf-top"><div><span class="fy" id="fy">FY 2027–28</span><span class="sync" id="sync"></span></div><a class="btn sm" href="step1-assets.html">Start planning →</a></div>
+      <div class="wf-in">
+        <div id="notes"></div>
+        <section data-panel="overview">
+          <div class="wf-info"><b style="color:#3b5d77">Your plan at a glance:</b> progress of the five planning steps, your resolutions and what the Block and District decided on each work.</div>
+          <div class="wf-kpis" id="kpis"></div>
+          <div class="wf-grid">
+            <div class="wf-card"><div class="wf-eyebrow">Panchayat level</div><h3>Five-step planning progress</h3><div id="steps"></div></div>
+            <div class="wf-card"><div class="wf-eyebrow">Needs attention</div><h3>Alerts</h3><div id="alerts"></div></div>
+          </div>
+        </section>
+        <section data-panel="resolutions" hidden>
+          <div class="wf-tbl"><div class="hd"><div><h1>My Resolutions</h1><p>Gram Sabha resolutions, who approved and submitted them, and the Block and District decisions</p></div><a class="btn sm" href="approval.html">Gram Sabha approval →</a></div>
+            <table><thead><tr><th>Plan ID</th><th>FY</th><th>Status</th><th>Approved</th><th>Submitted</th><th>Block review</th><th>District review</th><th>Works</th><th></th></tr></thead><tbody id="res-rows"></tbody></table></div>
+        </section>
+        <section data-panel="returned" hidden>
+          <div class="wf-tbl"><div class="hd"><div><h1>Returned / rejected works</h1><p>Block and District decisions on submitted annual plans. Returned works can be corrected and sent back; rejected works are final.</p></div><a class="btn sm" id="fix" href="returned.html">Correct returned works →</a></div>
+            <table><thead><tr><th>FY</th><th>Work</th><th>Local name</th><th>Decision</th><th>Reason</th><th>Review</th></tr></thead><tbody id="ret-rows"></tbody></table></div>
+        </section>
+        <section data-panel="pipeline" hidden>
+          <div class="wf-card" style="margin-top:0"><div class="wf-eyebrow">Three-tier workflow</div><h3>Gram Panchayat → Block → District</h3><div class="pipe" id="pipe"></div></div>
+          <div class="wf-tbl" style="margin-top:16px"><div class="hd"><div><h1>Every annual work</h1><p>Where each work stands now</p></div></div>
+            <table><thead><tr><th>#</th><th>Plan ID</th><th>Work</th><th>Status</th><th>Where it is</th></tr></thead><tbody id="pipe-rows"></tbody></table></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script>
+  /* GP dashboard in the layout of the client's wireframe (sidebar sections), with live data from /api/my/resolutions. */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const LV = { block: 'Block', district: 'District' };
+  const ICONS = { clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    ret: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg>',
+    ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-5.7 7-12a7 7 0 1 0-14 0c0 6.3 7 12 7 12Z"/><circle cx="12" cy="9" r="2"/></svg>' };
+  function show(sec) {
+    document.querySelectorAll('[data-sec]').forEach(b => { b.classList.toggle('on', b.dataset.sec === sec); b.setAttribute('aria-current', b.dataset.sec === sec ? 'page' : 'false'); });
+    document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== sec; });
+    if (history.replaceState) history.replaceState(null, '', '#' + sec);
+    if (window.vgppNotes) window.vgppNotes.readKinds(sec === 'returned' ? ['returned'] : sec === 'resolutions' ? ['accepted', 'district_decided'] : []);
+  }
+  document.querySelector('.wf-nav').onclick = (e) => { const b = e.target.closest('[data-sec]'); if (b) show(b.dataset.sec); };
+  const flow = (s) => { const at = s.pending, done = s.state === 'approved', past = (l) => done || (l === 'gp' && at && at !== 'gp') || (l === 'block' && at === 'district');
+    return `<span class="flow">${['gp', 'block', 'district'].map(l => `<span class="${at === l ? 'at' : past(l) ? 'ok' : ''}">${l === 'gp' ? 'GP' : LV[l]}</span>`).join('›')}</span>`; };
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+  let D = null;
+  async function load() {
+    try { D = await VG.api('my/resolutions'); } catch (e) { document.getElementById('kpis').innerHTML = `<div class="wf-info">Could not load the dashboard: ${esc(e.message || '')}. Reload the page or sign in again.</div>`; return; }
+    document.getElementById('gp-name').textContent = `${D.unit_name} GP`;
+    document.getElementById('sync').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    const p = D.plan || { works: 0, plotted: 0, annual: 0 }, works = D.items.flatMap(r => r.works.map(w => ({ ...w, res: r }))), cnt = (s) => works.filter(w => w.status.state === s).length;
+    const cur = D.items[0] || null, ret = cnt('returned') + cnt('correcting'), rej = cnt('rejected'), pend = cnt('pending_block') + cnt('pending_district');
+    const nr = document.getElementById('n-ret'); nr.textContent = ret + rej || ''; nr.hidden = !(ret + rej);
+    const ns = document.getElementById('n-res'); ns.textContent = D.items.length || ''; ns.hidden = !D.items.length;
+    document.getElementById('kpis').innerHTML = [
+      ['WORKS IN THE PLAN', p.works, `${p.plotted} plotted on the map`, '', ICONS.pin],
+      ['ANNUAL PLAN', p.annual, cur ? `Resolution ${cur.res_id}: ${cur.status}` : 'no resolution yet', 'o', ICONS.doc],
+      ['APPROVED BY DISTRICT', cnt('approved'), `${pend} still in review`, 'g', ICONS.ok],
+      ['RETURNED / REJECTED', ret + rej, `${ret} to correct · ${rej} rejected`, 'r', ICONS.ret],
+    ].map(([k, v, d, c, ic]) => `<article class="wf-kpi ${c}"><h2>${k}</h2><span class="ic">${ic}</span><div class="v">${v}</div><div class="d">${esc(d)}</div></article>`).join('');
+    /* five steps: done from the plan's data; Step 5 is done once the resolution is submitted */
+    const st5 = !cur ? ['Not started', 0] : cur.status === 'Submitted' ? ['Submitted', 100] : [cur.status, { Draft: 20, Approved: 50, Pending: 70, Ready: 85 }[cur.status] || 10];
+    const steps = [['step1-assets.html', 'Available Assets', 'Reviewed', 100], ['step2-requirements.html', 'New Requirements', `${p.works} works`, p.works ? 100 : 0],
+      ['step3-familiarisation.html', 'Familiarisation', p.works ? 'Reviewed' : '—', p.works ? 100 : 0], ['step4-mapping.html', 'VGPP Mapping', `${p.plotted} / ${p.works} plotted`, pct(p.plotted, p.works)],
+      [cur ? 'approval.html' : 'step5-resolution.html', 'Gram Sabha Resolution', st5[0], st5[1]]];
+    document.getElementById('steps').innerHTML = steps.map(([h, t, v, w], i) => `<div class="wf-step"><span class="n ${w === 100 ? 'ok' : ''}">${w === 100 ? '✓' : i + 1}</span><div><div class="lb"><span>${t}</span><b>${esc(v)}</b></div><div class="wf-bar"><i style="width:${w}%"></i></div></div><a href="${h}">${w === 100 ? 'Review' : 'Open'} →</a></div>`).join('')
+      + `<p class="small" style="margin:14px 0 0;color:#8399ac">${cur && cur.status === 'Submitted' ? `Planning complete: resolution ${esc(cur.res_id)} was submitted on ${esc(cur.submitted_at)}.` : 'Planning is in progress.'}</p>`;
+    const alerts = [];
+    if (ret) alerts.push(['r', ICONS.ret, `${ret} work${ret > 1 ? 's' : ''} returned for correction`, 'Correct them and send them back', 'returned.html']);
+    if (rej) alerts.push(['r', ICONS.warn, `${rej} work${rej > 1 ? 's' : ''} rejected`, 'Rejected works are final for this year', '#returned']);
+    if (cnt('pending_block')) alerts.push(['p', ICONS.clock, `${cnt('pending_block')} work${cnt('pending_block') > 1 ? 's' : ''} pending at Block`, 'Waiting for the Block review', '#pipeline']);
+    if (cnt('pending_district')) alerts.push(['p', ICONS.clock, `${cnt('pending_district')} work${cnt('pending_district') > 1 ? 's' : ''} pending at District`, 'Accepted by the Block, waiting for the District', '#pipeline']);
+    if (cnt('approved')) alerts.push(['g', ICONS.ok, `${cnt('approved')} work${cnt('approved') > 1 ? 's' : ''} approved by District`, 'Approved works get their NRIS work ID', '#pipeline']);
+    if (p.works > p.plotted) alerts.push(['b', ICONS.pin, `${p.works - p.plotted} work${p.works - p.plotted > 1 ? 's' : ''} not plotted`, 'Plot them in Step 4', 'step4-mapping.html']);
+    if (cur && cur.status !== 'Submitted') alerts.push(['b', ICONS.doc, `Resolution ${cur.res_id} is ${cur.status}`, 'Finish the Gram Sabha approval and submit to the Block', 'approval.html']);
+    document.getElementById('alerts').innerHTML = alerts.map(([c, ic, t, d, h]) => `<a class="wf-alert" href="${h}"><span class="ic ${c}">${ic}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></a>`).join('') || '<p class="small" style="color:#8399ac;margin-top:12px">Nothing needs your attention.</p>';
+    const rv = (r, l) => { const x = (r.reviews || {})[l]; if (r.status !== 'Submitted') return '<span style="color:#9fb1bf">—</span>';
+      return x && x.final ? `<span class="pill ${/Approved|Forwarded/.test(x.final) && !/part/.test(x.final) ? 'approved' : /Returned/.test(x.final) ? 'returned' : /Rejected/.test(x.final) ? 'rejected' : 'Pending'}">${esc(x.final)}</span><div style="color:#7892a5;margin-top:3px">${esc(x.by || '')}${x.finished_at ? ' · ' + esc(x.finished_at) : ''}</div>`
+        : `<span class="pill Pending">${l === 'block' ? 'Pending' : (r.counts.pending_district ? 'Pending' : 'Waits for Block')}</span>`; };
+    document.getElementById('res-rows').innerHTML = D.items.map(r => `<tr class="${r.status === 'Submitted' ? 'sub' : ''}"><td><b>${esc(r.res_id)}</b></td><td>${esc(r.fy_display)}</td><td><span class="pill ${r.status}">${esc(r.status)}</span></td>
+      <td>${r.approved_at ? `${esc(r.approved_by || '—')}<div style="color:#7892a5">${esc(r.approved_at)}</div>` : '—'}</td><td>${r.submitted_at ? `${esc(r.submitted_by || '—')}<div style="color:#7892a5">${esc(r.submitted_at)}</div>` : '—'}</td>
+      <td>${rv(r, 'block')}</td><td>${rv(r, 'district')}</td><td>${r.works.length} annual<div style="color:#7892a5">${r.perspective_count} perspective</div></td>
+      <td style="white-space:nowrap"><a class="wf-link" href="approval.html">View</a>${r.approved_at ? ` · <a class="wf-link" href="${VG.a0Url(null, r.id)}" target="_blank" rel="noopener">A0 map</a>` : ''} · <button class="wf-link" data-works="${r.id}">Works</button></td></tr>
+      <tr data-wrow="${r.id}" hidden><td colspan="9" style="background:#fbfdfe">${r.works.map(w => `<div style="display:grid;grid-template-columns:40px 1fr 230px 170px;gap:10px;padding:5px 0;border-bottom:1px dotted #e2ebf1"><span style="color:#8399ac">${esc(w.no)}</span><span><b>${esc(w.local || w.work)}</b><div style="color:#7892a5">${esc(w.work)} · ${esc(w.qty)}${w.revision ? ` · revised ${w.revision}×` : ''}</div></span><span><span class="pill ${w.status.state}">${esc(w.status.label)}</span>${w.status.reason ? `<div style="margin-top:3px">${esc(w.status.reason)}</div>` : ''}</span>${flow(w.status)}</div>`).join('') || '<span style="color:#7892a5">The works appear after the resolution is approved.</span>'}</td></tr>`).join('')
+      || '<tr><td colspan="9" class="empty">No resolutions yet. Prepare the plan and start the Gram Sabha approval in Step 5.</td></tr>';
+    document.getElementById('fix').hidden = !ret;
+    document.getElementById('ret-rows').innerHTML = D.returned.map(x => `<tr class="ret"><td>${esc(x.fy)}</td><td><b>${esc(x.work)}</b><div style="color:#7892a5">${esc(x.res_id)} · ${esc(x.no)}</div></td><td>${esc(x.local || '—')}</td>
+      <td><span class="pill ${x.status.state}">${esc(x.status.label)}</span></td><td style="color:#b64d37">${esc(x.status.reason || '—')}</td>
+      <td>${x.status.state === 'rejected' ? '<span style="color:#7892a5">Final</span>' : `<a class="wf-link" href="returned.html?res=${x.resolution}">${x.status.state === 'correcting' ? 'Continue' : 'Review'}</a>`}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="empty">No annual works have been returned or rejected.</td></tr>';
+    document.getElementById('pipe').innerHTML = [['', works.length, 'annual works submitted'], ['o', cnt('pending_block'), 'pending at Block'], ['o', cnt('pending_district'), 'pending at District'], ['g', cnt('approved'), 'approved by District'], ['r', ret + rej, 'returned or rejected']]
+      .map(([c, v, l]) => `<div class="${c}"><b>${v}</b><small>${l}</small></div>`).join('');
+    document.getElementById('pipe-rows').innerHTML = works.map(w => `<tr><td style="color:#8399ac">${esc(w.no)}</td><td>${esc(w.res.res_id)}</td><td><b>${esc(w.local || w.work)}</b><div style="color:#7892a5">${esc(w.work)}</div></td><td><span class="pill ${w.status.state}">${esc(w.status.label)}</span></td><td>${flow(w.status)}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="empty">Works appear here once a resolution is approved.</td></tr>';
+  }
+  document.getElementById('res-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-works]'); if (!b) return; const r = document.querySelector(`[data-wrow="${b.dataset.works}"]`); r.hidden = !r.hidden; });
+  /* review outcomes as notices at the top, as in the wireframe */
+  window.addEventListener('vgpp-notes', (e) => { const n = (e.detail.items || []).filter(x => !x.read && ['returned', 'accepted', 'district_decided'].includes(x.kind)).slice(0, 3);
+    document.getElementById('notes').innerHTML = n.map(x => `<a class="wf-note" href="${esc(x.link || '#')}" data-nid="${x.id}">${esc(x.title)} · ${esc(x.message)} View outcome →</a>`).join(''); });
+  document.getElementById('notes').addEventListener('click', (e) => { const a = e.target.closest('[data-nid]'); if (a) VG.api(`notifications/${a.dataset.nid}/read`, { method: 'POST' }).catch(() => null); });
+  show(['overview', 'resolutions', 'returned', 'pipeline'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
+  load();
+</script>
+</body>
+</html>

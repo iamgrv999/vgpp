@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning Overview | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .g-4 { grid-template-columns: repeat(4, 1fr); }
+  .trail { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 12px 14px 0; font-size: .9rem; }
+  .trail button { background: none; border: 0; color: var(--navy-700); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+  .bar { height: 8px; background: #e7ecf2; border-radius: 4px; overflow: hidden; min-width: 90px; }
+  .bar i { display: block; height: 100%; background: var(--green-700); }
+  td.go button { background: none; border: 0; color: var(--navy-700); font: inherit; font-weight: 600; cursor: pointer; padding: 0; text-align: left; text-decoration: underline; }
+  @media (max-width: 900px) { .g-4 { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body data-shell="app" data-role="state" data-nav="overview">
+<main id="main" class="page">
+  <div class="page-head">
+    <div><h1>Planning overview</h1>
+      <p>Progress of Gram Panchayat plans for FY 2027–28, by area. View only: plans are prepared and approved by the Panchayats, Blocks and Districts.</p></div>
+  </div>
+  <div class="grid g-4" id="kpis" style="margin-bottom:16px"></div>
+  <div class="card">
+    <div class="card-head"><h3 id="t-head">Areas</h3></div>
+    <div class="trail" id="trail"></div>
+    <div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th id="c-head">Area</th><th class="num">Panchayats</th><th class="num">Planning started</th><th class="num">Gram Sabha approved</th><th class="num">Submitted to Block</th><th>Submitted</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+  <div class="card" id="gp-card" hidden style="margin-top:16px"></div>
+</main>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const NAME = { state: 'State', district: 'District', block: 'Block', gp: 'Gram Panchayat' };
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+  async function load(scope) {
+    $('rows').innerHTML = '<tr><td colspan="6" class="empty"><span class="spin"></span> Loading…</td></tr>';
+    let d;
+    try { d = await VG.api(`overview?scope=${encodeURIComponent(scope || '')}`); }
+    catch (x) { $('rows').innerHTML = `<tr><td colspan="6" class="empty"><b>Could not load</b>${esc(x.message)}</td></tr>`; return; }
+    const t = d.totals;
+    $('kpis').innerHTML = [['Gram Panchayats', t.panchayats, d.trail.length ? d.trail[d.trail.length - 1].name : 'All India', ''],
+      ['Planning started', t.planning, `${pct(t.planning, t.panchayats)}% of Panchayats`, ''],
+      ['Gram Sabha approved', t.approved, `${pct(t.approved, t.panchayats)}% of Panchayats`, 'green'],
+      ['Submitted to Block', t.submitted, `${pct(t.submitted, t.panchayats)}% of Panchayats`, 'green']]
+      .map(([k, v, s, c]) => `<div class="kpi ${c}"><div class="k">${k}</div><div class="v">${v.toLocaleString('en-IN')}</div><div class="s">${esc(s)}</div></div>`).join('');
+    const up = [d.can_go_up ? '<button type="button" data-s="">All India</button>' : '']
+      .concat(d.trail.map((x, i) => i === d.trail.length - 1 ? `<b>${esc(x.name)}</b>` : `<button type="button" data-s="${x.code}">${esc(x.name)}</button>`)).filter(Boolean);
+    $('trail').innerHTML = up.join('<span class="muted">›</span>');
+    $('c-head').textContent = NAME[d.child_level];
+    $('t-head').textContent = d.child_level === 'gp' ? 'Gram Panchayats' : NAME[d.child_level] + 's';
+    const drill = d.child_level !== 'gp';
+    $('gp-card').hidden = true;
+    $('rows').innerHTML = d.items.map(r => `<tr><td class="go">${drill ? `<button type="button" data-s="${r.code}">${esc(r.name)}</button>` : `<button type="button" data-gp="${r.code}" title="View this Panchayat's plan and resolution">${esc(r.name)}</button>`} <span class="small muted">${r.code}</span></td>
+      <td class="num">${r.panchayats.toLocaleString('en-IN')}</td><td class="num">${r.planning}</td><td class="num">${r.approved}</td><td class="num">${r.submitted}</td>
+      <td><div class="bar" title="${pct(r.submitted, r.panchayats)}% submitted"><i style="width:${pct(r.submitted, r.panchayats)}%"></i></div></td></tr>`).join('')
+      || '<tr><td colspan="6" class="empty"><b>No Panchayats here</b></td></tr>';
+  }
+  /* one Panchayat, view only (GIZ 8.5): its works, its Gram Sabha resolution and where each annual work stands */
+  async function showGp(code) {
+    const c = $('gp-card'); c.hidden = false; c.innerHTML = '<div class="empty"><span class="spin"></span> Loading…</div>';
+    let g;
+    try { g = await VG.api(`overview/gp/${code}`); } catch (x) { c.innerHTML = `<div class="empty"><b>Could not load</b>${esc(x.message)}</div>`; return; }
+    const r = g.resolution, api = window.VGPP_API;
+    const links = r ? [g.signed_pdf ? `<a class="btn outline sm" href="${api}resolutions/${r.id}/document" target="_blank" rel="noopener">Signed resolution (PDF)</a>` : '',
+      r.status !== 'Draft' ? `<a class="btn outline sm" href="${api}maps-a0/resolution/${r.id}" target="_blank" rel="noopener">Map (A0 PDF)</a>` : ''].join(' ') : '';
+    const annual = g.annual.length ? `<h4 style="margin:16px 0 6px">Annual plan works in review</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>No.</th><th>Work</th><th>Local name</th><th class="num">Estimated cost (₹)</th><th>Where it is</th></tr></thead><tbody>
+      ${g.annual.map(w => `<tr><td>${esc(w.no)}</td><td>${esc(w.work)}</td><td>${esc(w.local || '—')}</td><td class="num">${esc(w.cost || '—')}</td><td>${esc(w.status)}</td></tr>`).join('')}</tbody></table></div>` : '';
+    c.innerHTML = `<div class="card-head"><h3>${esc(g.gp.name)} <span class="small muted">${esc(g.gp.code)} · FY ${esc(g.fy)} · view only</span></h3></div>
+      <p class="small">${r ? `Gram Sabha resolution <b>${esc(r.res_id)}</b>: <b>${esc(r.status)}</b>${r.approved_at ? ` · approved ${esc(r.approved_at)}` : ''}${r.submitted_at ? ` · submitted ${esc(r.submitted_at)}` : ''}` : 'No Gram Sabha resolution yet.'}</p>
+      <div class="row" style="gap:8px">${links}</div>${annual}
+      <h4 style="margin:16px 0 6px">Perspective plan (${g.works.length} works)</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Work</th><th>Local name</th><th class="num">Quantity</th><th>On the map</th><th>Annual plan</th></tr></thead><tbody>
+      ${g.works.map((w, i) => `<tr><td class="muted">${i + 1}</td><td>${esc(w.work)}</td><td>${esc(w.local || '—')}</td><td class="num">${esc(w.qty ?? '')} <span class="small muted">${esc(w.unit)}</span></td><td>${w.plotted ? 'Plotted' : '—'}</td><td>${w.annual ? 'Yes' : ''}</td></tr>`).join('')
+        || '<tr><td colspan="6" class="empty">No works planned yet.</td></tr>'}</tbody></table></div>`;
+    c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-gp]'); if (g && g.closest('#rows')) { showGp(g.dataset.gp); return; }
+    const b = e.target.closest('[data-s]'); if (b && (b.closest('#rows') || b.closest('#trail'))) load(b.dataset.s); });
+  load('');
+})();
+</script>
+</body>
+</html>

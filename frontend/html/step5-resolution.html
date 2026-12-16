@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 5 · Gram Sabha Resolution | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+<link rel="stylesheet" href="assets/css/resolution.css">
+<style>
+  .plans { grid-template-columns: 1fr 1fr; align-items: stretch; height: calc(100vh - 420px); min-height: 500px; }
+  .plans > .card { display: flex; flex-direction: column; min-height: 0; }
+  .plans .tbl-wrap { flex: 1; }
+  .pane-tabs { display: flex; margin: 10px 14px 0; border: 1px solid var(--navy-700); border-radius: var(--radius); overflow: hidden; width: max-content; }
+  .pane-tabs button { border: 0; background: #fff; color: var(--navy-700); font: 600 .82rem var(--font); padding: 6px 16px; cursor: pointer; letter-spacing: .3px; }
+  .pane-tabs button + button { border-left: 1px solid var(--navy-700); }
+  .pane-tabs button.on { background: var(--navy-700); color: #fff; }
+  .rnd { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #9fcfac; background: var(--green-50); color: var(--green-700); display: inline-grid; place-items: center; cursor: pointer; font-size: 1rem; line-height: 1; }
+  .rnd[disabled] { border-color: #d6dce4; background: #f1f3f6; color: #9aa5b4; cursor: not-allowed; }
+  .prio { display: inline-flex; flex-direction: column; vertical-align: middle; }
+  .prio button { border: 1px solid var(--line); background: #fff; width: 22px; height: 15px; line-height: 1; font-size: .8rem; cursor: pointer; color: var(--ink-2); }
+  .prio button:first-child { border-radius: 3px 3px 0 0; } .prio button:last-child { border-radius: 0 0 3px 3px; border-top: 0; }
+  .ro td { color: var(--ink-2); background: #fafbfc; }
+  .flag { font-size: .8rem; color: var(--amber-700); }
+  .flag.match { color: var(--red-700); }
+  .chip-st { font: 600 .8rem var(--font); padding: 1px 8px; border-radius: 10px; border: 1px solid #f0d49a; background: var(--amber-50); color: var(--amber-700); white-space: nowrap; }
+  .chip-st.lock { border-color: #c4d4e8; background: var(--navy-50); color: var(--navy-700); }
+  /* Map View: slides over the perspective list, as in the original wireframe */
+  .plans > section:first-child { position: relative; overflow: hidden; }
+  .s5-map { position: absolute; inset: 0; z-index: 20; background: #fff; display: flex; flex-direction: column; transform: translateX(-100%); transition: transform .3s ease; visibility: hidden; }
+  .s5-map.open { transform: none; visibility: visible; }
+  .s5-map .map { flex: 1; min-height: 0; border-radius: 0; }
+  .s5-map .ov { position: absolute; z-index: 800; }
+  .s5-map .cnt { font: 700 .8rem var(--font); padding: 3px 8px; border-radius: 999px; background: var(--green-50); color: var(--green-700); }
+  .s5-map .cnt.b { background: var(--navy-50); color: var(--navy-700); }
+  .s5-tab { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 30; border: 0; border-radius: 0 6px 6px 0; background: var(--navy-700); color: #fff; padding: 12px 6px; cursor: pointer; font: 700 .8rem var(--font); transition: left .3s ease; }
+  .s5-tab span { writing-mode: vertical-rl; }
+  .s5-tab[aria-expanded="true"] { left: calc(100% - 27px); }
+  body.focus .plans { flex: 1 1 auto; height: auto; min-height: 380px; gap: 8px; }
+  /* Certificate View: slides over the annual list from the right edge, as in the original wireframe */
+  .plans > section.accent { position: relative; overflow: hidden; }
+  .s5-cert { position: absolute; inset: 0; z-index: 20; background: #eef2f6; display: flex; flex-direction: column; transform: translateX(100%); transition: transform .3s ease; visibility: hidden; }
+  .s5-cert.open { transform: none; visibility: visible; }
+  .s5-cert .cert-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 34px 12px 12px; }
+  .s5-cert .cert-body .zoom { zoom: .6; }
+  .s5-ctab { position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 30; border: 0; border-radius: 6px 0 0 6px; background: var(--navy-700); color: #fff; padding: 12px 6px; cursor: pointer; font: 700 .8rem var(--font); }
+  .s5-ctab span { writing-mode: vertical-rl; }
+  /* drag to set priority */
+  .grip { cursor: grab; color: #8aa1b3; font-weight: 700; padding: 0 2px; user-select: none; letter-spacing: -2px; }
+  tr.dragging { opacity: .45; }
+  tr.drag-over td { box-shadow: inset 0 3px 0 var(--saffron-500); }
+  .s5-lab { top: 48px; right: 10px; background: #fff; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--line); }
+  .chip-st.done { border-color: #b5dcc1; background: var(--green-50); color: var(--green-700); }
+</style>
+</head>
+<body data-shell="app" data-role="gp" data-nav="planning" data-step="5">
+<main id="main" class="page">
+  <div class="page-head">
+    <div><h1 id="h1">Gram Sabha Resolution</h1>
+      <p id="lead">Add plotted works to the 2027–28 annual plan and drag to set priority.</p></div>
+    <div class="actions"><button class="btn outline sm" type="button" id="print-list-btn" title="Print this list">Print list</button><button class="btn outline sm" type="button" id="export-list-btn" title="Download this list as a CSV file that opens in Excel">Export list</button></div>
+  </div>
+
+  <div class="grid plans">
+    <section class="card" aria-labelledby="l-title">
+      <div class="card-head"><h3 id="l-title">Perspective VGPP works <small>2027–28 to 2031–32</small></h3><span class="badge info plain" id="p-n"></span></div>
+      <div class="pane-tabs" id="l-tabs" hidden role="tablist" aria-label="Perspective plan"><button data-l="block" class="on">BLOCK PERSPECTIVE</button><button data-l="gp">PANCHAYAT PERSPECTIVE</button></div>
+      <div id="unplotted" hidden style="margin:8px 12px 0"></div>
+      <div class="tbl-wrap" style="margin-top:8px"><table class="tbl"><thead><tr><th style="width:36px">#</th><th style="width:78px" title="Work identifier: the NRIS ID once it is issued, otherwise the plan's own work ID">UID</th><th>Work and local name</th><th>Theme</th><th class="num">Qty</th><th style="width:70px">Annual</th></tr></thead><tbody id="persp"></tbody></table></div>
+      <div class="s5-map" id="s5-mapview" aria-hidden="true" inert>
+        <div class="card-head"><h3>Final VGPP map <small>Plotted works and spatial check</small></h3><button class="btn outline sm" type="button" onclick="VG.openA0(mapAnnual ? 'annual' : 'plan')">Print A0 map</button><span><span class="cnt b" id="s5-geo"></span> <span class="cnt" id="s5-works"></span></span></div>
+        <div style="position:relative;flex:1;min-height:0;display:flex">
+          <div id="s5-map" class="map" role="application" aria-label="Perspective and annual plan map"></div>
+          <div class="ov seg" style="top:10px;right:10px" role="group" aria-label="Works shown on the map"><button type="button" class="on" data-mv="persp" aria-pressed="true">Perspective</button><button type="button" data-mv="annual" aria-pressed="false">Annual</button></div>
+          <div class="ov legend" id="s5-legend" style="left:10px;bottom:10px"></div>
+          <label class="ov check small s5-lab"><input type="checkbox" id="s5-labels"> Labels</label>
+          <div class="ov legend" id="s5-empty" style="left:10px;top:10px" hidden>Add works to the annual plan to see them here.</div>
+        </div>
+      </div>
+      <button type="button" class="s5-tab no-print" id="s5-toggle" aria-controls="s5-mapview" aria-expanded="false" aria-label="Show Map View"><span>Map View</span></button>
+    </section>
+    <section class="card accent" aria-labelledby="r-title">
+      <div class="card-head"><h3 id="r-title">List of Annual Action Plan works <small>2027–28</small></h3><span class="badge ok plain" id="a-n"></span></div>
+      <div class="pane-tabs" id="r-tabs" hidden role="tablist" aria-label="Annual plan"><button data-r="block" class="on">BLOCK ANNUAL PLAN</button><button data-r="gp">PANCHAYAT ANNUAL PLAN</button></div>
+      <div class="tbl-wrap" style="margin-top:8px"><table class="tbl"><thead><tr><th style="width:74px">Priority</th><th>Work and local name</th><th>Theme</th><th class="num" style="width:150px">Estimated cost (₹)<div class="small muted" style="font-weight:400">Labour · Material</div></th><th>Status</th><th style="width:40px"></th></tr></thead><tbody id="annual"></tbody><tfoot id="annual-tot"></tfoot></table></div>
+      <div class="card-foot" id="a-foot"></div>
+      <div class="s5-cert" id="s5-cert" aria-hidden="true" inert>
+        <div class="card-head"><h3>Certificate View <small id="cert-sub">draft, no QR code</small></h3><button class="btn outline sm" type="button" id="cert-print">Print</button></div>
+        <div class="cert-body" id="cert-body"></div>
+      </div>
+      <button type="button" class="s5-ctab no-print" id="cert-toggle" aria-controls="s5-cert" aria-expanded="false" aria-label="Show Certificate View"><span>Certificate View</span></button>
+    </section>
+  </div>
+</main>
+<div class="actionbar no-print"><div class="wrap">
+  <a class="btn outline" href="step4-mapping.html" id="prev">← VGPP Mapping</a>
+  <div class="status" id="action-status">Gram Sabha Resolution</div>
+  <button class="btn go" type="button" id="approval" disabled>Approval Process →</button>
+</div></div>
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/listtools.js"></script>
+<script src="assets/js/extdata.js"></script>
+<script src="assets/js/resolution-doc.js"></script>
+<script>
+  const BLOCK = VG.mode() !== 'gp';
+  let req = VG.requirements(), order = VG.order(), lock = { locked: false }, res = null;
+  let gpPlan = { works: [], annual_order: [] }, lTab = BLOCK ? 'block' : 'own', rTab = lTab;
+  const mapped = (r) => r.lat != null || r.line || r.area;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const theme = (r) => `<span class="dot ${VG.themeOfCat(r.cat)}"></span>${VG.THEME_NAME[VG.themeOfCat(r.cat)].split(' ')[0]}`;
+  if (BLOCK) {
+    document.getElementById('h1').innerHTML = 'Block Panchayat Resolution';
+    document.getElementById('lead').textContent = 'Add plotted Block works to the annual plan and drag to set priority. Panchayat works are view only.';
+    document.getElementById('approval').textContent = 'Block Approval Process →';
+    document.getElementById('action-status').textContent = 'Block Panchayat Resolution';
+    document.getElementById('l-tabs').hidden = document.getElementById('r-tabs').hidden = false;
+    document.title = 'Step 5 · Block Panchayat Resolution | VGPP';
+  }
+  const others = () => [...gpPlan.works.map(w => ({ ...w, origin: 'Panchayat' })), ...req.map(w => ({ ...w, origin: 'Block' }))];
+  const flagHtml = (r) => { if (!BLOCK) return ''; const f = VG.proximity(r, others()); return f ? `<div class="flag ${f.kind}">${esc(f.msg)}</div>` : ''; };
+  const openStatus = () => (res && res.status) || 'Not yet approved';  /* before the Gram Sabha approval: Draft once a resolution is opened */
+  const statusChip = () => !lock.locked ? `<span class="chip-st">${esc(openStatus())}</span>`
+    : `<span class="chip-st ${lock.status === 'Submitted' ? 'done' : 'lock'}">${ICON.lock.replace('class="icon"', 'class="icon" style="width:11px;height:11px;vertical-align:-1px"')} ${esc(lock.status)}</span>`;
+
+  function drawLeft() {
+    const own = lTab !== 'gp';
+    const works = own ? req : gpPlan.works, inA = new Set(own ? order : gpPlan.annual_order);
+    const un = works.filter(r => !mapped(r)).length, ub = document.getElementById('unplotted');
+    document.getElementById('p-n').textContent = `${works.length - un} plotted works`;
+    ub.hidden = !un;
+    ub.innerHTML = un ? `<div class="notice warn small" style="margin:0"><div><b>${un} work${un > 1 ? 's are' : ' is'} not plotted yet</b> and ${un > 1 ? 'are' : 'is'} not listed here. ${own ? 'Only plotted works can go into the annual plan. <a href="step4-mapping.html">Plot in Step 4 →</a>' : 'The Panchayat has not plotted ' + (un > 1 ? 'them' : 'it') + ' yet.'}</div></div>` : '';
+    let html = '', last = '';
+    [...works].filter(mapped).sort((a, b) => (a.cat || '').localeCompare(b.cat || '')).forEach((r, i) => {
+      const cat = (r.cat || '').replace(/ \(.*\)/, '');
+      if (cat !== last) { last = cat; html += `<tr class="group"><td colspan="6"><span class="dot ${VG.themeOfCat(r.cat)}"></span>${esc(cat)}</td></tr>`; }
+      const can = own && !lock.locked && mapped(r) && !inA.has(r.id);
+      html += `<tr class="${own ? '' : 'ro'} ${inA.has(r.id) ? 'sel' : ''}"><td class="muted">${String(i + 1).padStart(2, '0')}</td><td class="small" style="word-break:break-all;font-family:ui-monospace,Consolas,monospace">${esc(uid(r))}</td>
+        <td><b style="font-weight:600">${esc(r.name)}</b><div class="small muted">${esc(r.local || '—')}</div>${mapped(r) ? '' : '<div class="small" style="color:var(--red-700)">Not yet plotted on the map</div>'}${own ? flagHtml(r) : ''}</td>
+        <td class="small">${theme(r)}</td><td class="num">${VG.fmt(r.qty)} <span class="small muted">${esc(VG.unitLabel(r.unit))}</span></td>
+        <td>${own ? `<button class="rnd" data-in="${esc(r.id)}" ${can ? '' : 'disabled'} title="${inA.has(r.id) ? 'Already in the annual plan' : lock.locked ? 'Locked' : !mapped(r) ? 'Plot the work first' : 'Add to annual plan'}" aria-label="Add ${esc(r.local || r.name)} to the annual plan">${inA.has(r.id) ? '✓' : '+'}</button>` : (inA.has(r.id) ? '<span class="badge ok plain">Annual</span>' : '<span class="small muted">View only</span>')}</td></tr>`;
+    });
+    document.getElementById('persp').innerHTML = html || `<tr><td colspan="6" class="empty"><b>No works yet</b>${own ? 'Add requirements in Step 2 and plot them in Step 4.' : 'This Panchayat has no works in its plan yet.'}</td></tr>`;
+  }
+  function drawRight() {
+    const own = rTab !== 'gp';
+    const by = (list) => (id) => list.find(r => r.id === id);
+    const A = own ? order.map(by(req)).filter(Boolean) : gpPlan.annual_order.map(by(gpPlan.works)).filter(Boolean);
+    document.getElementById('a-n').textContent = `${A.length} / ${(own ? req : gpPlan.works).length}`;
+    const edit = own && !lock.locked;
+    /* GIZ flow 9.5.2: estimated cost (Labour, Material, Total) per annual work, from the DoRD model estimate */
+    const costOf = (r) => r.est || VGX.estimateOf(EST, r);
+    const costCell = (r) => { const e = costOf(r); return e ? `<td class="num"><b>${VGX.inr(e.total)}</b><div class="small muted">${VGX.inr(e.labour)} · ${VGX.inr(e.material)}</div></td>` : '<td class="num small muted">Model estimate not available</td>'; };
+    const withEst = A.map(costOf).filter(Boolean), sum = (k) => withEst.reduce((s, e) => s + (+e[k] || 0), 0);
+    document.getElementById('annual-tot').innerHTML = A.length ? `<tr><td></td><td><b>Total</b>${withEst.length < A.length ? `<div class="small muted">${A.length - withEst.length} work${A.length - withEst.length > 1 ? 's have' : ' has'} no model estimate and ${A.length - withEst.length > 1 ? 'are' : 'is'} not counted</div>` : ''}</td><td></td>${withEst.length ? `<td class="num"><b>${VGX.inr(sum('total'))}</b><div class="small muted">${VGX.inr(sum('labour'))} · ${VGX.inr(sum('material'))}</div></td>` : '<td class="num muted">—</td>'}<td colspan="2"></td></tr>` : '';
+    document.getElementById('annual').innerHTML = A.map((r, i) => `<tr class="${own ? '' : 'ro'}" ${edit ? `draggable="true" data-drag="${esc(r.id)}"` : ''}><td><div class="row" style="gap:6px">${edit ? '<span class="grip" title="Drag to change the priority" aria-hidden="true">⋮⋮</span>' : ''}<b>#${i + 1}</b></div></td>
+      <td><b style="font-weight:600">${esc(r.name)}</b><div class="small muted">${esc(r.local || '—')}${nrisTag(r)}</div>${own ? flagHtml(r) : ''}</td><td class="small">${theme(r)}</td>${costCell(r)}
+      <td>${own ? statusChip() : (gpPlan.resolution ? `<span class="chip-st lock">${esc(gpPlan.resolution.status)}</span>` : '<span class="small muted">View only</span>')}</td>
+      <td>${edit ? `<button class="btn ghost xs" data-out="${esc(r.id)}" title="Remove from annual plan" aria-label="Remove ${esc(r.local || r.name)} from the annual plan" style="color:var(--red-700)">✕</button>` : ''}</td></tr>`).join('')
+      || `<tr><td colspan="6" class="empty"><b>${own ? 'No annual works yet' : 'No Panchayat annual works'}</b>${own ? 'Add plotted works from the perspective plan on the left.' : ''}</td></tr>`;
+    document.getElementById('a-foot').innerHTML = own ? (lock.locked ? `${ICON.lock} ${esc(lock.message)}` : 'Drag a row to change its priority. Annexure A follows this order; changes are saved automatically.') : 'Panchayat annual plan · read only.';
+    const btn = document.getElementById('approval');
+    btn.disabled = !(order.length || lock.locked);
+  }
+  /* Print list / Export list: the annual plan in priority order and the perspective plan (plotted works), for the tab shown */
+  function planLists() {
+    const ownL = lTab !== 'gp', ownR = rTab !== 'gp';
+    const works = ownL ? req : gpPlan.works, ord = ownR ? order : gpPlan.annual_order, aw = ownR ? req : gpPlan.works;
+    const nid = (r) => { const n = NRISW[r.id]; return n ? (n.approved_id || n.temp_id || '') : ''; };
+    const thm = (r) => VG.THEME_NAME[VG.themeOfCat(r.cat)];
+    const annual = ord.map(id => aw.find(r => r.id === id)).filter(Boolean)
+      .map((r, i) => [i + 1, r.name, r.local || '', thm(r), r.qty, VG.unitLabel(r.unit), nid(r), ownR ? (lock.locked ? lock.status : openStatus()) : ((gpPlan.resolution && gpPlan.resolution.status) || '')]);
+    const inA = new Set(ord), persp = works.filter(mapped).sort((a, b) => (a.cat || '').localeCompare(b.cat || ''))
+      .map((r, i) => [i + 1, r.name, r.local || '', thm(r), (r.cat || '').replace(/ \(.*\)$/, ''), r.qty, VG.unitLabel(r.unit), nid(r), ownL && inA.has(r.id) ? 'Yes' : (!ownL && new Set(gpPlan.annual_order).has(r.id) ? 'Yes' : 'No')]);
+    return { annual, persp, unplotted: works.length - works.filter(mapped).length };
+  }
+  const A_H = ['Priority', 'Work', 'Local name', 'Theme', 'Quantity', 'Unit', 'NRIS ID', 'Status'];
+  const P_H = ['No.', 'Work', 'Local name', 'Theme', 'Category', 'Quantity', 'Unit', 'NRIS ID', 'In annual plan'];
+  VGList.wire(() => { const L = planLists();
+    VGList.print(document.getElementById('h1').textContent + ': plan lists', [
+      { heading: `Annual Action Plan ${VG.FY} (priority order)`, headers: A_H, rows: L.annual },
+      { heading: 'Perspective plan (plotted works)', headers: P_H, rows: L.persp, note: L.unplotted ? `${L.unplotted} work(s) not plotted yet are not listed.` : '' }]); },
+    () => { const L = planLists();
+      VGList.csv('VGPP_plan_lists', ['List', 'Priority / No.', 'Work', 'Local name', 'Theme', 'Category', 'Quantity', 'Unit', 'NRIS ID', 'Status / In annual plan'],
+        L.annual.map(r => ['Annual plan', r[0], r[1], r[2], r[3], '', r[4], r[5], r[6], r[7]]).concat(L.persp.map(r => ['Perspective plan', ...r]))); });
+  /* ---------- Map View (perspective / annual), as in the original wireframe ---------- */
+  let s5map = null, s5layer = null, mapAnnual = false, mapOpen = false, s5labels = false, s5bname = 'GP';
+  document.addEventListener('change', (e) => { if (e.target.id === 's5-labels') { s5labels = e.target.checked; drawMap(); } });
+  /* Same check as Step 4: the same permissible work within the buffer (100 m) of an existing asset or another planned work */
+  let BUF = null; VGX.buffers().then(b => { BUF = b; drawMap(); });
+  let EST = {}; VGX.estimates().then(r => { EST = r.items || {}; drawRight(); });
+  const gpDup = (r) => { const f = VG.dupCheck(r, req, VGX.bufferFor(BUF, r.cid)); return f ? { kind: 'match', msg: `Possible duplicate: ${f.msg}` } : null; };
+  function drawMap() {
+    if (!s5map) return;
+    const own = lTab !== 'gp', works = (own ? req : gpPlan.works).filter(mapped);
+    const aOrder = own ? order : gpPlan.annual_order, inA = new Set(aOrder), shown = mapAnnual ? works.filter(r => inA.has(r.id)) : works;
+    s5layer.clearLayers();
+    /* Perspective: every plotted work in its theme colour. Annual: annual works in orange with their priority number; the rest greyed out. */
+    const drawn = mapAnnual ? [...works.filter(r => !inA.has(r.id)), ...shown] : shown;
+    drawn.forEach((r) => {
+      const f = BLOCK && own ? VG.proximity(r, others()) : own ? gpDup(r) : null, ann = inA.has(r.id), ghost = mapAnnual && !ann;
+      const col = ghost ? '#9aa7b4' : f && f.kind === 'match' ? '#c64d32' : mapAnnual ? '#e8772e' : VG.COLORS[VG.themeOfCat(r.cat)];
+      const l = r.line ? L.polyline(r.line, { color: col, weight: ghost ? 3 : 4, opacity: ghost ? .6 : 1 }) : r.area ? L.polygon(r.area, { color: col, weight: ghost ? 2 : 3, fillOpacity: ghost ? .08 : .18, opacity: ghost ? .6 : 1 }) : L.circleMarker([r.lat, r.lng], { radius: ghost ? 5 : 7, color: '#fff', weight: 2.5, fillColor: col, fillOpacity: ghost ? .6 : 1 });
+      const pr = aOrder.indexOf(r.id) + 1, label = mapAnnual && ann ? `#${pr} ${r.local || r.name}` : (r.local || r.name);
+      if (!ghost && (s5labels || (mapAnnual && ann))) l.bindTooltip(esc(s5labels ? label : `#${pr}`), { permanent: true, direction: 'right', className: 'map-label' });
+      l.bindPopup(`<b>${esc(r.local || r.name)}</b><br>${inA.has(r.id) ? 'Annual plan' : 'Perspective plan'} · ${esc((r.cat || '').replace(/ \(.*\)/, ''))}${f ? `<br><span style="color:#b9442f">${esc(f.msg)}</span>` : ''}`);
+      s5layer.addLayer(l);
+    });
+    document.getElementById('s5-geo').textContent = `${works.length} geometries`;
+    document.getElementById('s5-works').textContent = `${shown.length} shown`;
+    document.getElementById('s5-empty').hidden = !(mapAnnual && !shown.length);
+    document.getElementById('s5-legend').innerHTML = '<b>Legend</b>' + (mapAnnual
+      ? '<div><span class="dot" style="background:#e8772e"></span>Annual plan work (#priority)</div><div><span class="dot" style="background:#9aa7b4"></span>Perspective only</div>'
+      : Object.keys(VG.THEME_NAME).map(k => `<div><span class="dot ${k}"></span>${VG.THEME_NAME[k]}</div>`).join(''))
+      + '<div><span class="dot" style="background:#c64d32"></span>Possible match nearby</div>'
+      + `<div><span style="display:inline-block;width:14px;border-top:3px solid #12a369;margin-right:6px;vertical-align:middle"></span>${esc(s5bname)} boundary</div>`;
+  }
+  document.getElementById('s5-toggle').onclick = () => {
+    mapOpen = !mapOpen; const mv = document.getElementById('s5-mapview'), t = document.getElementById('s5-toggle');
+    mv.classList.toggle('open', mapOpen); mv.inert = !mapOpen; mv.setAttribute('aria-hidden', String(!mapOpen));
+    t.setAttribute('aria-expanded', String(mapOpen)); t.setAttribute('aria-label', mapOpen ? 'Hide Map View' : 'Show Map View');
+    if (mapOpen && !s5map && window.L) { s5map = VG.map('s5-map', { boundaryColor: '#12a369' }); s5layer = L.layerGroup().addTo(s5map); }
+    s5bname = ((VG.user() && VG.user().crumbs || []).slice(-1)[0] || 'GP') + ' GP';
+    if (s5map) setTimeout(() => { s5map.invalidateSize(); drawMap(); }, 320);
+  };
+  document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => {
+    mapAnnual = b.dataset.mv === 'annual';
+    document.querySelectorAll('[data-mv]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    drawMap();
+  });
+  /* ---------- Certificate View: the draft resolution from the current annual plan ---------- */
+  let certOpen = false, certTimer = null;
+  async function loadCert() {
+    if (!certOpen) return;
+    const body = document.getElementById('cert-body'), k = BLOCK && rTab === 'gp' ? VG.planKey('gp') : VG.planKey();
+    if (!VG.user()) { body.innerHTML = '<div class="empty"><b>Sign in to see the certificate.</b></div>'; return; }
+    body.innerHTML = '<div class="empty"><span class="spin"></span> Preparing the certificate…</div>';
+    try {
+      if (!lock.locked && !(BLOCK && rTab === 'gp')) await VG.pushPlan();
+      const d = await VG.api(`plans/${k.level}/${k.unit}/${k.fy}/certificate`);
+      document.getElementById('cert-sub').textContent = d.draft ? 'draft, no QR code' : 'approved resolution';
+      body.innerHTML = `<div class="zoom">${RESDOC.pages(d.document, [])}</div>`;
+    } catch (x) { body.innerHTML = `<div class="empty"><b>${esc(x.status === 404 ? 'No annual works yet' : 'The certificate could not be prepared')}</b>${esc(x.message || '')}</div>`; }
+  }
+  document.getElementById('cert-toggle').onclick = () => {
+    certOpen = !certOpen; const cv = document.getElementById('s5-cert'), t = document.getElementById('cert-toggle');
+    cv.classList.toggle('open', certOpen); cv.inert = !certOpen; cv.setAttribute('aria-hidden', String(!certOpen));
+    t.setAttribute('aria-expanded', String(certOpen)); t.setAttribute('aria-label', certOpen ? 'Hide Certificate View' : 'Show Certificate View');
+    t.style.right = certOpen ? 'calc(100% - 27px)' : '0'; loadCert();
+  };
+  document.getElementById('cert-print').onclick = () => {
+    const sheets = document.querySelector('#cert-body .zoom'); if (!sheets) return;
+    const w = window.open('', '_blank'); if (!w) { vgppToast('Allow pop-ups to print the certificate'); return; }
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Draft resolution</title><link rel="stylesheet" href="${new URL('assets/css/resolution.css', location.href)}"></head><body>${sheets.innerHTML}</body></html>`);
+    w.document.close(); w.onload = () => { w.focus(); w.print(); };
+  };
+
+  /* ---------- drag a row of the annual plan to change its priority ---------- */
+  const annualBody = document.getElementById('annual'); let dragId = null;
+  annualBody.addEventListener('dragstart', (e) => { const tr = e.target.closest('tr[data-drag]'); if (!tr || lock.locked) { e.preventDefault(); return; }
+    dragId = tr.dataset.drag; tr.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+  annualBody.addEventListener('dragover', (e) => { const tr = e.target.closest('tr[data-drag]'); if (!dragId || !tr) return; e.preventDefault();
+    annualBody.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over')); if (tr.dataset.drag !== dragId) tr.classList.add('drag-over'); });
+  annualBody.addEventListener('drop', (e) => { const tr = e.target.closest('tr[data-drag]'); if (!dragId || !tr) return; e.preventDefault();
+    const to = tr.dataset.drag; if (to !== dragId) { const from = order.indexOf(dragId), at = order.indexOf(to);
+      order.splice(from, 1); order.splice(order.indexOf(to) + (from < at ? 1 : 0), 0, dragId); VG.saveOrder(order); draw(); } dragId = null; });
+  annualBody.addEventListener('dragend', () => { dragId = null; annualBody.querySelectorAll('.dragging,.drag-over').forEach(x => x.classList.remove('dragging', 'drag-over')); });
+
+  /* NRIS ID of a work, when Step 4 or the approval has obtained one (the wireframe lists the work's UID only) */
+  let NRISW = {};
+  const uid = (r) => { const n = NRISW[r.id]; return (n && (n.approved_id || n.temp_id)) || r.id; };  /* GIZ Step 5: existing work identifier */
+  const nrisTag = (r) => { const n = NRISW[r.id]; return n && (n.approved_id || n.temp_id) ? ` · <span title="${n.approved_id ? 'Approved' : 'Temporary'} NRIS ID">${esc(n.approved_id || n.temp_id)}</span>` : ''; };
+  { const k = VG.planKey(); VGX.nrisWorks(k.level, k.unit, k.fy).then(x => { NRISW = x; draw(); }); }
+  const draw = () => { drawLeft(); drawRight(); drawMap(); if (certOpen) { clearTimeout(certTimer); certTimer = setTimeout(loadCert, 700); } };
+
+  document.body.addEventListener('click', (e) => {
+    const lt = e.target.closest('[data-l]'), rt = e.target.closest('[data-r]');
+    if (lt) { lTab = lt.dataset.l; document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', b === lt)); drawLeft(); return; }
+    if (rt) { rTab = rt.dataset.r; document.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', b === rt)); drawRight(); return; }
+    const t = e.target.closest('button'); if (!t || t.disabled || lock.locked) return;
+    if (t.dataset.in) order.push(t.dataset.in);
+    else if (t.dataset.out) order = order.filter(x => x !== t.dataset.out);
+    else if (t.dataset.up) { const i = +t.dataset.up; [order[i - 1], order[i]] = [order[i], order[i - 1]]; }
+    else if (t.dataset.down) { const i = +t.dataset.down; [order[i + 1], order[i]] = [order[i], order[i + 1]]; }
+    else return;
+    VG.saveOrder(order); draw();
+  });
+
+  /* Approval Process: save the plan on the server, create or refresh the Draft resolution, open the approval screen. */
+  document.getElementById('approval').onclick = async () => {
+    const b = document.getElementById('approval');
+    if (!VG.user()) { location.href = 'login.html?next=step5-resolution.html'; return; }
+    b.disabled = true; const label = b.textContent; b.textContent = 'Opening…';
+    const k = VG.planKey();
+    try {
+      if (!lock.locked) {
+        await VG.pushPlan();
+        await VG.api('resolutions/open', { method: 'POST', json: { level: k.level, unit: k.unit, fy: k.fy } });
+      }
+      location.href = k.level === 'gp' ? 'approval.html' : 'approval.html?level=' + k.level;
+    } catch (x) { if (x.status !== 409) vgppAlert(x.status === 401 ? 'Your session has ended. Please sign in again.' : x.message); b.textContent = label; b.disabled = false; }
+  };
+
+  draw();
+  (async () => {
+    const st = await VG.planState();
+    if (st) { lock = st.lock; res = st.resolution; req = VG.requirements(); order = VG.order(); VG.lockBanner(lock); }
+    if (BLOCK) gpPlan = await VG.panchayatPlan();
+    draw();
+  })();
+</script>
+</body>
+</html>

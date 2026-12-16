@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 2 · New Requirements | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .work-area { height: calc(100vh - 380px); min-height: 540px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .work-area > .card { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+  #tab-cat, #tab-ejal { min-width: 0; }
+  .tbl-wrap { overflow-x: hidden; } .tbl td, .tbl th { overflow-wrap: anywhere; }
+  .work-area .tbl-wrap { flex: 1; }
+  .catbar { display: flex; gap: 6px; padding: 8px 10px 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .catbar button { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 3px 11px; white-space: nowrap; font: 600 .84rem var(--font); color: var(--ink-2); cursor: pointer; }
+  .catbar button.on { background: var(--navy-700); border-color: var(--navy-700); color: #fff; }
+  .rec-why { font-size: .82rem; color: var(--muted); }
+  .calc { background: #f4f6f9; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: .86rem; }
+  .calc b { font-size: 1.1rem; color: var(--navy-900); }
+  .est-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 8px; }
+  .est-grid div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted var(--line); padding-bottom: 3px; }
+  .est-grid span { color: var(--muted); }
+  .ejal-steps { list-style: none; margin: 10px 0 0; padding: 0; font-size: .86rem; }
+  .ejal-steps li { padding: 3px 0; color: var(--muted); }
+  .ejal-steps li.done { color: var(--green-700); } .ejal-steps li.now { color: var(--ink); font-weight: 600; }
+</style>
+</head>
+<body data-shell="app" data-role="gp" data-nav="planning" data-step="2" data-prev="step1-assets.html" data-prev-label="Available Assets" data-next="step3-familiarisation.html" data-next-label="Continue to Familiarisation">
+<main id="main" class="page">
+  <div class="page-head">
+    <div><h1>New Requirements</h1>
+      <p>Add the works the Panchayat needs, from the permissible works or E-JAL.</p></div>
+    <div class="actions"><button class="btn outline sm" type="button" id="print-list-btn" title="Print this list">Print list</button><button class="btn outline sm" type="button" id="export-list-btn" title="Download this list as a CSV file that opens in Excel">Export list</button></div>
+  </div>
+
+  <div class="grid work-area">
+    <section class="card" aria-label="Permissible works">
+      <div class="tabs" role="tablist"><button class="on" data-tab="cat">Permissible works <span class="count">375</span></button><button data-tab="ejal">E-JAL recommendations <span class="count" id="ejal-n">0</span></button></div>
+      <div id="tab-cat" style="display:flex;flex-direction:column;flex:1;min-height:0">
+        <div class="catbar" id="catbar"></div>
+        <div style="padding:10px 12px;border-bottom:1px solid var(--line-2)"><div class="search"><span class="s-ic"></span><input class="input" id="q" placeholder="Search works, e.g. farm pond, check dam, road"></div></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Work</th><th style="width:92px">Unit</th><th style="width:62px"></th></tr></thead><tbody id="cat-rows"></tbody></table></div>
+      </div>
+      <div id="tab-ejal" style="display:none;flex:1;overflow:auto">
+        <div id="ejal-box" style="padding:12px"></div>
+        <table class="tbl" id="ejal-tbl" hidden><thead><tr><th>Recommended work</th><th class="num" style="width:120px">Suggested</th><th style="width:70px"></th></tr></thead><tbody id="ejal-rows"></tbody></table>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Requirements of the Panchayat">
+      <div class="card-head"><h3 id="req-title">Requirements <small id="req-n"></small></h3></div>
+      <div class="row" id="origin-bar" hidden style="padding:10px 14px 0">
+        <div class="seg" role="tablist" aria-label="Requirement origin"><button data-origin="gp" class="on">Panchayat Requirements</button><button data-origin="block">Block Requirements</button></div>
+        <span class="badge" id="gp-chip"></span>
+      </div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:44px">#</th><th>Work and local name</th><th class="num">Quantity</th><th>Category</th><th style="width:84px"></th></tr></thead><tbody id="req-rows"></tbody></table></div>
+      <div class="card-foot" id="req-foot"></div>
+    </section>
+  </div>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-labelledby="d-title">
+  <div class="d-head"><div><h3 id="d-title">Configure work</h3><p id="d-sub"></p></div><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="d-body">
+    <div class="field"><label for="f-local">Local name <span class="req">*</span></label><input class="input" id="f-local" maxlength="255" placeholder="How the village knows this work, e.g. Mandavi Para pond"><span class="err" id="f-local-err"></span></div>
+    <div class="field"><label for="f-work">Permissible work <span class="lock-tag">Fixed</span></label><input class="input" id="f-work" readonly tabindex="-1"><span class="hint">Chosen from the 375 permissible works. To change it, cancel and pick another work.</span></div>
+    <div class="field"><label for="f-unit">Unit <span class="lock-tag">Fixed</span></label><input class="input" id="f-unit" readonly tabindex="-1"><span class="hint">Set by the permissible work.</span></div>
+    <div id="f-dims" style="display:none">
+      <div class="row"><div class="field grow"><label>Length (m)</label><input class="input dim" id="f-l" inputmode="decimal"></div><div class="field grow"><label>Breadth (m)</label><input class="input dim" id="f-b" inputmode="decimal"></div><div class="field grow"><label>Depth (m)</label><input class="input dim" id="f-d" inputmode="decimal"></div></div>
+    </div>
+    <div class="field"><label for="f-qty">Quantity <span class="req">*</span> <span class="lock-tag" id="f-qty-tag" hidden>Worked out</span><span class="lock-tag" id="f-qty-one" hidden>Fixed</span></label><input class="input" id="f-qty" inputmode="decimal"><span class="hint" id="f-qty-auto" hidden>Worked out from length × breadth × depth. Change the dimensions above to change it.</span><span class="hint" id="f-range"></span><span class="err" id="f-err"></span></div>
+    <div class="field" id="f-tier-wrap" hidden><label for="f-tier">Level of this work <span class="req">*</span></label><select class="input" id="f-tier"></select><span class="hint">Who the work is planned for. You can plan at your own level or a level below it.</span></div>
+    <div class="field" id="f-est-wrap" hidden><label for="f-est">Model estimate</label><select class="input" id="f-est"></select><span class="hint">DoRD has more than one model estimate for this work. Choose the one that fits.</span></div>
+    <div class="calc" id="f-cost"></div>
+  </div>
+  <div class="d-foot"><button class="btn outline" data-close>Cancel</button><button class="btn" id="f-save">Add to requirements</button></div>
+</aside>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/listtools.js"></script>
+<script src="assets/js/extdata.js"></script>
+<script>
+  document.querySelector('.s-ic').outerHTML = ICON.search;
+  const C = VG.D.catalogue;
+  /* categories of the 375 permissible works (the master list itself), with their own names */
+  const CATS = [['', 'All'], ...[...new Set(C.map(c => c.cat))].sort().map(k => [k, k.replace(/^Category \d+ - /, '').replace(/ \(.*\)$/, '')])];
+  let cat = '', q = '', req = VG.requirements(), editing = null, cur = null;
+  /* Lock (approved/submitted resolution) and block mode (B2-01..B2-12) */
+  const BLOCK = VG.mode() !== 'gp';
+  let lock = { locked: false }, origin = BLOCK ? 'gp' : 'own', gpPlan = { works: [], resolution: null };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  if (BLOCK) {
+    document.getElementById('origin-bar').hidden = false; const rs = document.getElementById('reset'); if (rs) rs.hidden = true;  /* the page has no Reset button any more */
+    document.querySelector('.page-head p').textContent = 'Add the Block\'s own works. Panchayat requirements are view only.';
+    document.getElementById('origin-bar').onclick = (e) => { const b = e.target.closest('[data-origin]'); if (!b) return; origin = b.dataset.origin; document.querySelectorAll('[data-origin]').forEach(x => x.classList.toggle('on', x === b)); drawReq(); };
+  }
+
+  document.getElementById('catbar').innerHTML = CATS.map(([k, l]) => `<button data-k="${k}" class="${k === '' ? 'on' : ''}">${l} <span class="muted">${k ? C.filter(c => c.cat === k).length : C.length}</span></button>`).join('');
+  document.getElementById('catbar').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.k; document.querySelectorAll('#catbar button').forEach(x => x.classList.toggle('on', x === b)); drawCat(); };
+  document.getElementById('q').oninput = (e) => { q = e.target.value.toLowerCase(); drawCat(); };
+
+  function drawCat() {
+    const list = C.filter(c => (!cat || c.cat === cat) && (!q || (c.name + c.type + c.sub).toLowerCase().includes(q)));
+    let html = '', last = '';
+    list.slice(0, 220).forEach(c => {
+      if (c.cat !== last) { last = c.cat; html += `<tr class="group"><td colspan="3"><span class="dot ${VG.themeOfCat(c.cat)}"></span>${c.cat.replace(/ \(.*\)/, '')}</td></tr>`; }
+      const added = req.filter(r => r.cid === c.id).length;
+      html += `<tr><td>${c.name}<div class="small muted">${c.type}${added ? ` · <span style="color:var(--green-700);font-weight:600" title="Works of this kind already in the requirements. Each is a separate work with its own local name and size.">${added} added</span>` : ''}</div></td><td class="muted small">${VG.unitLabel(c.unit)}</td><td><button class="btn outline xs" data-add="${c.id}" ${lock.locked ? 'disabled' : ''}>${ICON.plus}Add</button></td></tr>`;
+    });
+    document.getElementById('cat-rows').innerHTML = html || '<tr><td colspan="3" class="empty"><b>No works match</b>Try a shorter search term.</td></tr>';
+  }
+
+  /* E-JAL recommended works (Water Security), from the e-Jal API through our server. The first run for a
+     Panchayat takes a few minutes (their AI pipeline); the saved result is shown after that. */
+  const GP = VG.planKey('gp').unit;
+  const EJ_STEPS = ['Warming up AI gateway', 'Analyzing water budget data', 'Checking data quality', 'Generating recommendations', 'Writing detailed report', 'Verifying & building PDF'];
+  let ej = { status: 'loading' }, ejTimer = null;
+  async function loadEjal() {
+    try { ej = await VGX.recommendations(GP); } catch (e) { ej = { status: 'error', error: e.status === 403 ? 'You do not have access to this Panchayat.' : 'Could not load recommendations.' }; }
+    drawEjal();
+    clearTimeout(ejTimer);
+    if (ej.status === 'running' || ej.status === 'queued') ejTimer = setTimeout(loadEjal, 2000);
+  }
+  async function runEjal() { ej = { status: 'queued', step: 0, steps: 5 }; drawEjal(); try { await VGX.runRecommendations(GP); } catch (e) { /* shown on next poll */ } setTimeout(loadEjal, 800); }
+  function drawEjal() {
+    const box = document.getElementById('ejal-box'), tbl = document.getElementById('ejal-tbl');
+    const works = (ej.works || []).filter(w => w.catalogue_id && C.find(c => c.id === w.catalogue_id));
+    const unmatched = (ej.works || []).filter(w => !works.includes(w));
+    document.getElementById('ejal-n').textContent = ej.status === 'done' ? works.length + unmatched.length : '·';
+    const sample = ej.mode === 'sample' ? ' <b>Sample data: the live e-Jal API could not be reached.</b>' : '';
+    tbl.hidden = ej.status !== 'done';
+    if (ej.status === 'loading') { box.innerHTML = '<span class="muted">Loading…</span>'; return; }
+    if (ej.status === 'none') {
+      box.innerHTML = `<div class="notice info">${ICON.spark}<div><b>Get E-JAL recommendations for ${BLOCK ? 'this Panchayat' : ((VG.D.place && VG.D.place.name) || 'this Panchayat')}</b><br>E-JAL suggests Water Security works from the Panchayat's water budget. The first time takes a few minutes; after that the result opens at once.${sample}
+        <div style="margin-top:10px"><button class="btn sm" id="ejal-run">Get recommendations</button></div></div></div>`;
+      document.getElementById('ejal-run').onclick = runEjal; return;
+    }
+    if (ej.status === 'queued' || ej.status === 'running') {
+      const step = +ej.step || 0, total = +ej.steps || 5;
+      box.innerHTML = `<div class="notice info"><div><b>E-JAL is preparing recommendations…</b> You can keep working; this list fills in by itself.
+        <div class="progress" style="margin-top:10px"><span style="width:${Math.round(100 * Math.min(step + .5, total) / (total + 1))}%"></span></div>
+        <ol class="ejal-steps">${EJ_STEPS.map((l, i) => `<li class="${i < step ? 'done' : i === step ? 'now' : ''}">${i < step ? '✓' : i === step ? '…' : '○'} ${l}</li>`).join('')}</ol></div></div>`; return;
+    }
+    if (ej.status === 'failed' || ej.status === 'error') {
+      box.innerHTML = `<div class="notice warn"><div><b>E-JAL recommendations could not be loaded.</b><br><span class="small">${VGX.esc(ej.error || '')}</span>
+        <div style="margin-top:10px"><button class="btn outline sm" id="ejal-run">Try again</button></div></div></div>`;
+      const b = document.getElementById('ejal-run'); if (b) b.onclick = runEjal; return;
+    }
+    const when = ej.finished_at ? new Date(ej.finished_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    box.innerHTML = `<div class="notice info">${ICON.spark}<div>Water Security works recommended by E-JAL for ${BLOCK ? 'this Panchayat' : ((VG.D.place && VG.D.place.name) || 'this Panchayat')}${when ? ` (${when})` : ''}. Review each one before adding. Each work is added on its own, with its own size.${sample}
+      ${ej.error ? `<div class="small" style="margin-top:4px;color:var(--amber-700)">${VGX.esc(ej.error)}</div>` : ''}
+      <div style="margin-top:6px"><button class="btn ghost xs" id="ejal-run">Run again</button></div></div></div>`;
+    document.getElementById('ejal-run').onclick = runEjal;
+    /* E-JAL gives a number of works (e.g. 3 check dams). Each one is added separately, with its own size. */
+    document.getElementById('ejal-rows').innerHTML = works.map(w => { const c = C.find(x => x.id === w.catalogue_id), n = Math.max(1, Math.round(+w.quantity || 1));
+      const alt = (w.alternatives || []).length > 1 ? `<div class="small muted">Also available: ${(w.alternatives || []).filter(id => id !== c.id).map(id => (C.find(x => x.id === id) || {}).name).filter(Boolean).map(nm => nm.replace(/^.* for /, 'for ')).join(', ')}</div>` : '';
+      const have = req.filter(r => r.cid === c.id).length, perWork = c.unit === 'No.' && +c.max >= n;  // all n fit in one entry
+      const act = perWork ? (have && !BLOCK ? '<span class="badge ok plain">Added</span>' : `<button class="btn outline xs" data-add="${c.id}" data-q="${n}" ${lock.locked ? 'disabled' : ''}>${ICON.plus}Add</button>`)
+        : (have >= n && !BLOCK ? '<span class="badge ok plain">Added</span>' : `${have ? `<div class="small muted" style="margin-bottom:3px">${have} of ${n} added</div>` : ''}<button class="btn outline xs" data-add="${c.id}" ${c.unit === 'No.' ? 'data-q="1"' : ''} ${lock.locked ? 'disabled' : ''}>${ICON.plus}Add</button>`);
+      return `<tr><td>${VGX.esc(c.name)}<div class="small muted">E-JAL: ${VGX.esc(w.work_name)}</div>${alt}</td><td class="num">${n} ${n === 1 ? 'work' : 'works'}${perWork || c.unit === 'No.' ? '' : `<div class="small muted">size per work in ${VG.unitLabel(c.unit).toLowerCase()}</div>`}</td>
+        <td>${act}</td></tr>`; }).join('')
+      /* GIZ flow: a recommendation that matches no permissible work stays visible as Unmatched and cannot be added */
+      + unmatched.map(w => { const n = Math.max(1, Math.round(+w.quantity || 1));
+        return `<tr class="unmatched"><td>${VGX.esc(w.work_name || 'Recommended work')}<div class="small muted">No matching permissible work in the catalogue</div></td><td class="num">${n} ${n === 1 ? 'work' : 'works'}</td>
+        <td><span class="badge draft" title="This E-JAL work does not match a permissible work, so it cannot be added">Unmatched</span><button class="btn outline xs" disabled style="margin-top:3px">${ICON.plus}Add</button></td></tr>`; }).join('')
+      || '<tr><td colspan="3" class="empty"><b>No recommendations</b>E-JAL did not recommend works for this Panchayat.</td></tr>';
+  }
+
+  function drawReq() {
+    const ro = origin === 'gp';  // Panchayat rows seen by the Block: view only, Edit and Remove locked
+    const list = ro ? gpPlan.works : req;
+    document.getElementById('req-title').firstChild.textContent = BLOCK ? (ro ? 'Panchayat requirements ' : 'Block requirements ') : 'Requirements ';
+    document.getElementById('req-n').textContent = `${list.length} works`;
+    if (BLOCK) { const fin = gpPlan.resolution && gpPlan.resolution.status === 'Submitted'; const ch = document.getElementById('gp-chip'); ch.className = 'badge ' + (fin ? 'ok' : 'pending'); ch.textContent = fin ? 'Final' : 'In progress'; ch.title = fin ? 'The Panchayat has submitted its resolution' : 'The Panchayat is still planning'; }
+    const locked = ro || lock.locked, why = ro ? 'Panchayat works cannot be changed by the Block' : 'Locked by the approved resolution';
+    document.getElementById('req-rows').innerHTML = list.map((r, i) => `<tr><td class="muted">${i + 1}</td><td><div class="clip">${esc(r.name)}${r.tier && !ro ? `<span class="tier-tag" title="Level of this work">${{ gp: 'GP', block: 'Block\u200b', district: 'District' }[r.tier]}-level</span>` : ''}${r.origin && ro && r.origin !== 'Panchayat' ? `<span class="tier-tag">${esc(r.origin)} work</span>` : ''}</div>${r.local || ro ? `<div class="small muted">${esc(r.local || '—')}</div>` : '<div class="small" style="color:var(--red-700)">Local name missing. Edit to add it.</div>'}</td>
+      <td class="num">${VG.fmt(r.qty)} <span class="muted small">${VG.unitLabel(r.unit)}</span></td><td><span class="dot ${VG.themeOfCat(r.cat)}"></span>${VG.THEME_NAME[VG.themeOfCat(r.cat)].split(' ')[0]}</td>
+      <td style="white-space:nowrap">${locked ? `<button class="btn ghost xs" disabled title="${why}" aria-label="Edit locked">${ICON.lock}</button><button class="btn ghost xs" disabled title="${why}" aria-label="Remove locked">${ICON.lock}</button>`
+        : `<button class="btn ghost xs" data-edit="${i}" title="Edit">${ICON.edit}</button><button class="btn ghost xs" data-del="${i}" title="Remove" style="color:var(--red-700)">${ICON.trash}</button>`}</td></tr>`).join('')
+      || (BLOCK && !ro ? '<tr><td colspan="5" class="empty"><b>No Block requirements yet</b>Block requirements are added from the catalogue (left pane). Selected Panchayat works stay visible on the Panchayat tab (read only).</td></tr>'
+        : '<tr><td colspan="5" class="empty"><b>No requirements yet</b>Add works from the list on the left.</td></tr>');
+    /* only the DoRD model estimate (official SECURE template) is shown; works without one say so */
+    /* the approved plan keeps the estimate saved at approval; an open plan uses today's DoRD estimate */
+    let est = 0, nEst = 0, pd = 0;
+    list.forEach(r => { const e = lock.locked && !ro ? r.est : (ro && r.est) || VGX.estimateOf(EST, r); if (e) { est += e.total; pd += e.persondays || 0; nEst++; } });
+    const nInd = list.length - nEst;
+    document.getElementById('req-foot').innerHTML = !list.length ? '' :
+      `DoRD estimate: <b style="color:var(--navy-900)">${VGX.inr(est)}</b> for ${nEst} of ${list.length} works${nEst ? ` (${VG.fmt(pd)} persondays)` : ''}. This is the amount in the resolution.`
+      + (nInd ? ` <span class="muted">Model estimate not available for ${nInd} work${nInd > 1 ? 's' : ''} (no DoRD estimate yet).</span>` : '');
+  }
+  /* Print list / Export list: the requirements shown (own, or the Panchayat's when a Block looks at them) */
+  function reqRows() {
+    const ro = origin === 'gp', list = ro ? gpPlan.works : req;
+    return list.map((r, i) => { const e = lock.locked && !ro ? r.est : (ro && r.est) || VGX.estimateOf(EST, r);
+      return [i + 1, r.name, r.local || '', r.tier ? { gp: 'GP', block: 'Block', district: 'District' }[r.tier] : (ro || VG.mode() === 'gp' ? 'GP' : ''),
+        r.qty, VG.unitLabel(r.unit), VG.THEME_NAME[VG.themeOfCat(r.cat)], (r.cat || '').replace(/ \(.*\)$/, ''),
+        e ? Math.round(e.total) : 'Model estimate not available', e ? (e.persondays || 0) : '', r.id]; });
+  }
+  const REQ_H = ['No.', 'Work', 'Local name', 'Level', 'Quantity', 'Unit', 'Theme', 'Category', 'DoRD estimate (Rs)', 'Persondays', 'Work ID'];
+  const reqTitle = () => BLOCK ? (origin === 'gp' ? 'Panchayat requirements' : (VG.mode() === 'district' ? 'District requirements' : 'Block requirements')) : 'New Requirements';
+  VGList.wire(() => { const rows = reqRows(), tot = rows.reduce((t, r) => t + (typeof r[8] === 'number' ? r[8] : 0), 0);
+    VGList.print(reqTitle(), [{ heading: 'Requirements', headers: REQ_H, rows, note: rows.length ? `DoRD estimate total: Rs ${tot.toLocaleString('en-IN')} for ${rows.filter(r => typeof r[8] === 'number').length} of ${rows.length} works.` : '' }]); },
+    () => VGList.csv(reqTitle().replace(/ /g, '_'), REQ_H, reqRows()));
+  const drawAll = () => { drawCat(); drawEjal(); drawReq(); };
+
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('tab-cat').style.display = b.dataset.tab === 'cat' ? 'flex' : 'none'; document.getElementById('tab-ejal').style.display = b.dataset.tab === 'ejal' ? 'block' : 'none'; });
+
+  /* configure drawer */
+  const dr = document.getElementById('drawer'), sc = document.getElementById('scrim');
+  const close = () => { dr.classList.remove('open'); sc.classList.remove('open'); };
+  sc.onclick = close; dr.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+  function open(c, r, presetQty) {
+    cur = c; editing = r;
+    document.getElementById('d-title').textContent = r ? 'Edit work' : 'Configure work';
+    document.getElementById('d-sub').textContent = c.name;
+    document.getElementById('f-local').value = r ? r.local : '';
+    document.getElementById('f-work').value = c.name; document.getElementById('f-work').title = c.name;
+    document.getElementById('f-unit').value = VG.unitLabel(c.unit) + (c.udesc ? ` · ${c.udesc}` : '');
+    document.getElementById('f-dims').style.display = c.unit === 'cum' ? 'block' : 'none';
+    /* a work whose minimum and maximum are both 1 is always one work: filled in and fixed */
+    const one = +c.min === 1 && +c.max === 1;
+    document.getElementById('f-qty').value = one ? 1 : r ? r.qty : (presetQty || '');
+    document.getElementById('f-qty').readOnly = c.unit === 'cum' || one; document.getElementById('f-qty').tabIndex = c.unit === 'cum' || one ? -1 : 0;
+    document.getElementById('f-qty-tag').hidden = c.unit !== 'cum';
+    document.getElementById('f-qty-one').hidden = !one;
+    document.getElementById('f-qty-auto').hidden = c.unit !== 'cum';
+    document.getElementById('f-range').textContent = one ? 'Always 1 for this work.' : `Allowed: ${c.min} to ${VG.fmt(c.max)} ${VG.unitLabel(c.unit).toLowerCase()}`;
+    /* model estimate: a choice only when DoRD has more than one for this work */
+    const opts = ((EST[c.id] || {}).options || []), sel = document.getElementById('f-est');
+    document.getElementById('f-est-wrap').hidden = opts.length < 2;
+    sel.innerHTML = opts.map(o => `<option value="${o.template_id}">${esc(o.name)} (template ${o.template_id})</option>`).join('');
+    if (opts.length) sel.value = String(VGX.pickTemplate(EST, c.id, r && r.tid).template_id);
+    document.getElementById('f-local-err').textContent = '';
+    /* level (tier): a Block plans Block or GP works; a District plans District, Block or GP works */
+    document.getElementById('f-tier-wrap').hidden = !BLOCK;
+    if (BLOCK) { const own = VG.mode(), opts = own === 'district' ? [['district', 'District'], ['block', 'Block\u200b'], ['gp', 'Gram Panchayat']] : [['block', 'Block'], ['gp', 'Gram Panchayat']];
+      const t = document.getElementById('f-tier'); t.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); t.value = (r && r.tier) || own; }
+    document.getElementById('f-save').textContent = r ? 'Save changes' : 'Add to requirements';
+    validate(); dr.classList.add('open'); sc.classList.add('open'); document.getElementById('f-local').focus();
+  }
+  function validate() {
+    const c = cur; if (!c) return;
+    if (c.unit === 'cum') { const v = ['f-l', 'f-b', 'f-d'].map(id => +document.getElementById(id).value || 0); if (v.every(Boolean)) document.getElementById('f-qty').value = +(v[0] * v[1] * v[2]).toFixed(2); }
+    const qv = +document.getElementById('f-qty').value, ok = qv >= +c.min && qv <= +c.max;
+    document.getElementById('f-err').textContent = document.getElementById('f-qty').value && !ok ? `Enter a value between ${c.min} and ${VG.fmt(c.max)}.` : '';
+    const hasLocal = !!document.getElementById('f-local').value.trim();
+    document.getElementById('f-save').disabled = !ok || !hasLocal;
+    const t = VGX.pickTemplate(EST, c.id, document.getElementById('f-est-wrap').hidden ? null : document.getElementById('f-est').value), e = VGX.estimateFor(t, qv, c.unit);
+    let html;
+    if (t) {
+      const eOver = e && +c.limit > 0 && e.total > +c.limit * 100000;
+      html = e ? `Estimated cost <span class="badge info plain" style="margin-left:4px">DoRD model estimate</span><div class="small muted">${esc(t.name)}</div><b style="${eOver ? 'color:var(--red-700)' : ''}">${VGX.inr(e.total)}</b> <span class="muted small">at ${e.basis}</span>
+        <div class="est-grid small"><div><span>Labour</span>${VGX.inr(e.labour)}</div><div><span>Material</span>${VGX.inr(e.material)}</div>
+        <div><span>Persondays</span>${VG.fmt(e.persondays)}</div><div><span>Labour : material</span>${t.labour_pct != null ? `${t.labour_pct} : ${t.material_pct}` : '—'}</div></div>
+        <div class="small muted" style="margin-top:6px">Template ${t.template_id}, as of ${new Date(t.as_of).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}. The estimate is saved with the work.</div>`
+        + (eOver ? `<div class="notice warn small" style="margin-top:6px"><div>This is above the ₹ ${c.limit} lakh limit for this work. Check the quantity, or split the work.</div></div>` : '')
+        : `<span class="muted">Enter the quantity to see the DoRD model estimate (${t.unit_value ? `${VGX.inr(t.total)} per ${t.unit_value} ${t.unit}` : `${VGX.inr(t.total)} per work`}).</span>`;
+    } else {
+      html = '<b>Model estimate is not available for this work at present.</b><div class="small muted" style="margin-top:4px">No cost is shown. It will appear once DoRD publishes a model estimate for this work.</div>';
+    }
+    document.getElementById('f-cost').innerHTML = html;
+  }
+  dr.addEventListener('input', validate);
+  document.getElementById('f-save').onclick = () => {
+    const local = document.getElementById('f-local').value.trim(), qty = +document.getElementById('f-qty').value;
+    if (lock.locked) { close(); vgppAlert(lock.message); return; }
+    if (!local) { document.getElementById('f-local-err').textContent = 'Enter the local name. It is required.'; document.getElementById('f-local').focus(); return; }
+    const tid = document.getElementById('f-est-wrap').hidden ? undefined : +document.getElementById('f-est').value;
+    const tier = BLOCK ? document.getElementById('f-tier').value : undefined;
+    if (editing) { Object.assign(editing, { local, qty }); if (tid) editing.tid = tid; else delete editing.tid; if (tier) editing.tier = tier; }
+    else req.push({ id: (BLOCK ? (VG.mode() === 'district' ? 'D' : 'B') : 'R') + Date.now(), ...(tier ? { tier } : {}), cid: cur.id, name: cur.name, cat: cur.cat, unit: cur.unit, local, qty, annual: false, ...(tid ? { tid } : {}), ...(BLOCK ? { gp: VG.planningGp(), origin: VG.mode() } : {}) });
+    if (BLOCK && !editing) { origin = 'block'; document.querySelectorAll('[data-origin]').forEach(x => x.classList.toggle('on', x.dataset.origin === 'block')); }
+    VG.saveReq(req); close(); drawAll(); vgppToast(editing ? 'Work updated' : (BLOCK ? 'Work added to Block requirements' : 'Work added to requirements'));
+  };
+  document.body.addEventListener('click', (e) => {
+    if (lock.locked && e.target.closest('[data-add],[data-edit],[data-del]')) return;
+    const a = e.target.closest('[data-add]'), ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
+    if (a) open(C.find(c => c.id === +a.dataset.add), null, a.dataset.q ? +a.dataset.q : null);
+    if (ed) { const r = req[+ed.dataset.edit]; open(C.find(c => c.id === r.cid), r); }
+    if (del && confirm('Remove this work from the requirements?')) { const [gone] = req.splice(+del.dataset.del, 1); VG.saveReq(req); VG.saveOrder(VG.order().filter(id => id !== gone.id)); drawAll(); }
+  });
+  let EST = {};
+  drawAll();
+  VGX.estimates().then(r => { EST = r.items || {}; drawAll(); if (cur) validate(); });
+  loadEjal();
+  (async () => {
+    const st = await VG.planState();
+    if (st) { lock = st.lock; req = VG.requirements(); VG.lockBanner(lock); }
+    if (BLOCK) gpPlan = await VG.panchayatPlan();
+    drawAll();
+  })();
+</script>
+</body>
+</html>

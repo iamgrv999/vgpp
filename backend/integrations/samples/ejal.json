@@ -1,0 +1,49 @@
+{
+ "success": true,
+ "cached": false,
+ "_note": "SAMPLE: format of the e-Jal API document with Sureli codes; works list copied from the document example.",
+ "location": {
+  "state_nrega_id": "33",
+  "state_name": "CHHATTISGARH",
+  "district_nrega_id": "3310",
+  "district_name": "KANKER",
+  "block_nrega_id": "3310014",
+  "block_name": "KANKER",
+  "panchayat_nrega_id": "3310014060",
+  "panchayat_name": "SURELI"
+ },
+ "works": [
+  {
+   "work_name": "Construction of Earthen Check Dam",
+   "quantity": 3
+  },
+  {
+   "work_name": "Construction of Farm Pond",
+   "quantity": 2
+  },
+  {
+   "work_name": "Construction of Recharge Pit",
+   "quantity": 4
+  },
+  {
+   "work_name": "Construction of Water Harvesting Pond",
+   "quantity": 3
+  },
+  {
+   "work_name": "Construction of Percolation Tank",
+   "quantity": 2
+  },
+  {
+   "work_name": "Construction of Main Canal",
+   "quantity": 1
+  },
+  {
+   "work_name": "Construction of Irrigation Channels for Field Distribution",
+   "quantity": 5
+  },
+  {
+   "work_name": "Construction of Drip Irrigation Channels",
+   "quantity": 2
+  }
+ ]
+}

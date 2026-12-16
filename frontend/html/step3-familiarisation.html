@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 3 · Familiarisation | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .work-area { height: calc(100vh - 400px); min-height: 540px; grid-template-columns: 310px 1fr; }
+  .work-area > .card { min-height: 0; display: flex; flex-direction: column; }
+  .layers { overflow: auto; flex: 1; }
+  .bl .check { align-items: flex-start; }
+  .bl .check span:first-of-type { flex: 1; }
+  .bl .st { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex: none; }
+  .bl-meta { margin: -2px 0 2px 24px; font-size: .8rem; color: var(--muted); }
+  .lg-btn { border: 0; background: none; color: var(--navy-700); font: inherit; padding: 0; cursor: pointer; text-decoration: underline; }
+  .lg { margin: 4px 0 6px 24px; max-height: 220px; overflow: auto; background: #fff; border: 1px solid var(--line-2); padding: 6px; }
+</style>
+</head>
+<body data-shell="app" data-role="gp" data-nav="planning" data-step="3" data-prev="step2-requirements.html" data-prev-label="New Requirements" data-next="step4-mapping.html" data-next-label="Continue to VGPP Mapping">
+<main id="main" class="page">
+  <div class="page-head">
+    <div><h1>Familiarisation</h1>
+      <p>Study the land and the gap before planning.</p></div>
+  </div>
+
+  <div class="card" style="margin-bottom:0;border-bottom:0;border-radius:4px 4px 0 0">
+    <div class="tabs" role="tablist" style="border-radius:4px 4px 0 0"><button class="on" data-tab="map">Map and layers</button><button data-tab="gap">Gap assessment <span class="count" id="gap-n"></span></button></div>
+  </div>
+
+  <div id="tab-map" class="grid work-area" style="margin-top:12px">
+    <aside class="card">
+      <div class="card-head"><h3>Layers</h3><button class="btn outline sm" type="button" onclick="VG.openA0('assets')" title="A0 landscape map sheet (PDF)">Print A0 map</button><div class="seg" id="base"><button class="on" data-b="sat">Satellite</button><button data-b="map">Map</button></div></div>
+      <div class="layers layer-list" id="layers"></div>
+    </aside>
+    <div class="card map-card" style="position:relative"><div id="map" class="map" style="border-radius:var(--radius)"></div><div id="map-loading" class="map-loading" hidden><span class="spin"></span><span id="map-loading-t">Loading layers…</span></div></div>
+  </div>
+
+  <div id="tab-gap" style="display:none;margin-top:12px" class="stack">
+    <div class="notice info"><div><b>How the gap is worked out.</b> For each work in the requirements, the table compares the assets already in the Panchayat with what is proposed. The exact gap formula will be confirmed with the Ministry; the figures here are indicative.</div></div>
+    <div class="card"><div class="card-head"><h3>Gap assessment</h3><span class="badge info plain" id="gap-n2"></span></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:40px">#</th><th>Work name</th><th class="num">Available</th><th class="num" id="th-block" hidden>Block</th><th class="num">Requirements</th><th class="num">Gap</th></tr></thead><tbody id="gap-rows"></tbody></table></div>
+      <div class="card-foot" id="gap-foot">Requirements = available + new works · Gap = requirements − available</div></div>
+  </div>
+</main>
+
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/bhuvan.js"></script>
+<script src="assets/js/extdata.js"></script>
+<script>
+  const A = VG.D.assets, req = VG.requirements();
+  const m = VG.map('map');
+  const groups = {};
+  Object.keys(VG.THEME_NAME).forEach(k => { groups[k] = L.layerGroup(A.filter(a => VG.themeKey(a.theme) === k).map(a => VG.pin(a.lat, a.lng, VG.COLORS[k], 4).bindPopup(`<b>${VGX.esc(a.work)}</b><br>${VGX.esc(a.code)}${VGX.photoImg(VG.D.place && VG.D.place.code, a)}`, { maxWidth: 260 }))).addTo(m); });
+  const planned = L.layerGroup(req.map(r => r.line ? L.polyline(r.line, { color: '#e8772e', weight: 4 }) : r.lat ? VG.pin(r.lat, r.lng, '#e8772e', 7) : null).filter(Boolean).map(l => l.bindPopup('Proposed work')));
+
+  /* NRSC Bhuvan thematic layers (see assets/js/bhuvan.js) */
+  const STATUS = { loading: ['#9a5b00', 'Loading from Bhuvan…'], ok: ['#17703a', 'Loaded'], partial: ['#9a5b00', 'Some tiles did not load'], error: ['#b3261e', 'Bhuvan did not respond'] };
+  /* beside each layer: a spinner while its map tiles load, then a coloured dot (and a short note if tiles failed) */
+  const NOTE = { loading: ['loading', 'Loading…'], partial: ['warn', 'Some tiles missing'], error: ['err', 'Not responding'], ok: ['', ''] };
+  /* one notice on the map while any layer is loading, so the planner waits until the chosen layers are drawn */
+  const esc0 = (t) => String(t).replace(/[&<>"']/g, '');
+  const loading = new Set();
+  const showLoading = () => { const box = document.getElementById('map-loading'); box.hidden = !loading.size;
+    document.getElementById('map-loading-t').textContent = `Loading ${[...loading].map(id => (BHUVAN.byId[id] || {}).title || id).join(', ')}…`; };
+  const setStatus = (id, s) => { s === 'loading' ? loading.add(id) : loading.delete(id); showLoading(); const el = document.querySelector(`[data-st="${id}"]`); if (!el) return;
+    el.className = s === 'loading' ? 'spin' : 'st'; el.style.background = s === 'loading' ? '' : STATUS[s][0]; const src = BHUVAN.SOURCE[(BHUVAN.byId[id] || {}).host] || 'The map server'; el.title = STATUS[s][1].replace('Bhuvan', src);
+    const n = document.querySelector(`[data-ld="${id}"]`); if (n) { n.className = 'ld-note ' + NOTE[s][0]; n.textContent = s === 'error' ? `${src} not responding` : NOTE[s][1]; } };
+  const item = (id, label, checked, extra = '') => `<label class="check"><input type="checkbox" data-l="${id}" ${checked ? 'checked' : ''}> ${label}</label>${extra}`;
+  const bitem = (d, on) => `<div class="bl"><label class="check"><input type="checkbox" data-l="bh:${d.id}" ${on ? 'checked' : ''}> <span>${d.title}</span><span class="st" data-st="${d.id}" title="Not loaded"></span></label>
+      <div class="bl-meta"><span>${d.src}</span>${d.note ? ` · <i>${d.note}</i>` : ''} · <button type="button" class="lg-btn" data-lg="${d.id}">Legend</button></div><div class="lg" id="lg-${d.id}" hidden></div></div>`;
+  const groupsB = [...new Set(BHUVAN.LAYERS.map(l => l.group))];
+  const qp = new URLSearchParams(location.search).get('layers');
+  const DEFAULT_ON = qp ? qp.split(',').filter(id => BHUVAN.byId[id]) : ['vill'];
+  document.getElementById('layers').innerHTML = `
+    <details class="layer-group" open><summary>Gram Panchayat</summary><div class="items">
+      ${item('bnd', '<span style="display:inline-block;width:14px;border-top:3px solid #d018dc"></span> ' + (VG.D.boundary.length ? esc0((VG.D.place && VG.D.place.name) || 'GP') + ' GP boundary' : 'GP boundary (not loaded)'), true)}
+      ${Object.keys(VG.THEME_NAME).map(k => item('a:' + k, `<span class="dot ${k}"></span>${VG.THEME_NAME[k]} <span class="muted small">(${A.filter(a => VG.themeKey(a.theme) === k).length})</span>`, true)).join('')}
+      ${item('egs', '<span style="display:inline-block;width:9px;height:9px;border:2px solid #222;border-radius:2px;margin-right:4px"></span>Panchayat works (eGramSwaraj) <span class="muted small" id="egs-n"><span class="spin" title="Loading"></span></span>', true)}
+      ${item('water', '<span style="display:inline-block;width:8px;height:8px;background:#0b7fab;transform:rotate(45deg);margin:0 6px 0 2px"></span>Water sources (Jal Shakti) <span class="muted small" id="water-n"><span class="spin" title="Loading"></span></span>', true)}
+      ${item('planned', '<span class="dot" style="background:#e8772e"></span>Proposed works (from Step 2)', false)}
+    </div></details>
+    ${groupsB.map(g => `<details class="layer-group" open><summary>${g} <span class="muted small" style="font-weight:400">· ${BHUVAN.SOURCE[BHUVAN.LAYERS.find(l => l.group === g).host]}</span></summary><div class="items">${BHUVAN.LAYERS.filter(l => l.group === g).map(d => bitem(d, DEFAULT_ON.includes(d.id))).join('')}</div></details>`).join('')}
+    <div style="padding:12px 14px" class="small">
+      <label for="op" style="font-weight:600">Thematic layer opacity</label>
+      <input id="op" type="range" min="20" max="100" value="75" style="width:100%">
+      <p class="muted" style="margin:6px 0 0">Click anywhere on the map to see the land use, slope, geomorphology and other details of that spot from the layers that are switched on. Source: NRSC / ISRO Bhuvan web map services.</p>
+    </div>`;
+  /* Panchayat works (eGramSwaraj) and drinking water sources (Jal Shakti), from our server's saved copy */
+  const GPX = VG.planKey('gp').unit, egsLayer = L.layerGroup().addTo(m), waterLayer = L.layerGroup().addTo(m);
+  VGX.assets(GPX).then(r => { (r.items || []).forEach(x => { if (x.lat == null) return;
+      const pop = `<b>${VGX.esc(x.sub_category || x.category)}</b><br>${VGX.esc(x.activity)}<br><span style="color:#657286">eGramSwaraj · FY ${VGX.esc(x.fin_yr)}</span>${VGX.photoImg(GPX, { ...x, src: 'egramswaraj', work: x.sub_category || x.category })}`;
+      (x.shape === 'line' ? L.featureGroup((x.coords || []).map(p => L.polyline(p, { color: '#333', weight: 4 }))) : L.marker([x.lat, x.lng], { icon: L.divIcon({ className: '', html: '<div style="width:10px;height:10px;background:#fff;border:2px solid #222;border-radius:2px"></div>', iconSize: [10, 10] }) })).bindPopup(pop).addTo(egsLayer); });
+    const n = document.getElementById('egs-n'); if (n) n.textContent = `(${(r.items || []).length})`; });
+  VGX.water(GPX).then(r => { (r.items || []).forEach(w => L.marker([w.lat, w.lng], { icon: L.divIcon({ className: '', html: '<div style="width:10px;height:10px;background:#0b7fab;border:2px solid #fff;transform:rotate(45deg);box-shadow:0 0 0 1px #0b7fab"></div>', iconSize: [10, 10] }) })
+      .bindPopup(`<b>${VGX.esc(w.type)}</b><br>${VGX.esc(w.village)} · ${VGX.esc(w.location)}<br><span style="color:#657286">Jal Shakti</span>`).addTo(waterLayer));
+    const n = document.getElementById('water-n'); if (n) n.textContent = `(${(r.items || []).length})`; });
+  const on = new Set();
+  const toggleB = (id, show) => { const l = BHUVAN.layer(id, setStatus); if (show) { l.addTo(m); on.add(id); } else { m.removeLayer(l); on.delete(id); setStatus(id, 'ok'); document.querySelector(`[data-st="${id}"]`).style.background = ''; } };
+  /* a layer switched off while loading must not keep its spinner */
+  /* which layers Bhuvan has for this Panchayat's state and district: the others are shown greyed out */
+  BHUVAN.available().then(av => {
+    if (!av) return;
+    BHUVAN.LAYERS.forEach(d => { if (av[d.id]) return;
+      const cb = document.querySelector(`input[data-l="bh:${d.id}"]`); if (!cb) return;
+      if (cb.checked) { cb.checked = false; toggleB(d.id, false); }
+      cb.disabled = true; const row = cb.closest('.bl'); row.style.opacity = .55; row.title = av._offline.includes(d.id) ? 'India-WRIS server not reachable right now' : 'Bhuvan has no such layer for this state or district';
+      const meta = row.querySelector('.bl-meta'); if (meta) meta.innerHTML = `<i>${av._offline.includes(d.id) ? 'Server not reachable right now' : 'Not available for this area'}</i>`; });
+  });
+  DEFAULT_ON.forEach(id => toggleB(id, true));
+
+  document.getElementById('layers').addEventListener('change', (e) => {
+    const id = e.target.dataset.l; if (!id) return; const v = e.target.checked;
+    if (id === 'bnd') v ? m.vg.bnd.addTo(m) : m.removeLayer(m.vg.bnd);
+    else if (id.startsWith('a:')) v ? groups[id.slice(2)].addTo(m) : m.removeLayer(groups[id.slice(2)]);
+    else if (id === 'planned') v ? planned.addTo(m) : m.removeLayer(planned);
+    else if (id === 'egs') v ? egsLayer.addTo(m) : m.removeLayer(egsLayer);
+    else if (id === 'water') v ? waterLayer.addTo(m) : m.removeLayer(waterLayer);
+    else if (id.startsWith('bh:')) toggleB(id.slice(3), v);
+    m.vg.bnd.bringToFront();
+  });
+  document.getElementById('layers').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lg]'); if (!b) return; const box = document.getElementById('lg-' + b.dataset.lg);
+    if (box.hidden && !box.innerHTML) box.innerHTML = `<img alt="Legend: ${BHUVAN.byId[b.dataset.lg].title}" src="${BHUVAN.legendUrl(b.dataset.lg)}" onerror="this.replaceWith('Legend not available')">`;
+    box.hidden = !box.hidden; b.textContent = box.hidden ? 'Legend' : 'Hide legend';
+  });
+  document.getElementById('op').oninput = (e) => BHUVAN.LAYERS.forEach(d => BHUVAN.layer(d.id, setStatus).setOpacity(e.target.value / 100));
+
+  m.on('click', async (e) => {
+    if (!on.size) return;
+    const pop = L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent('<span class="muted">Reading Bhuvan layers…</span>').openOn(m);
+    const html = await BHUVAN.identify(m, e.latlng, [...on]);
+    pop.setContent(`<div style="font-size:.8rem;color:#657286;margin-bottom:6px">${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}</div>${html || '<span class="muted">No mapped feature at this spot in the layers switched on.</span>'}`);
+  });
+  document.getElementById('base').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#base button').forEach(x => x.classList.toggle('on', x === b)); m.vg.setBase(b.dataset.b); };
+
+  /* gap assessment (B3-01..B3-05): per kind of work, Available assets, Block works (block planning only), total Requirements and Gap */
+  const BLOCK = VG.mode() !== 'gp';
+  async function drawGap() {
+    const gpWorks = BLOCK ? (await VG.panchayatPlan()).works : req, blockWorks = BLOCK ? req : [];
+    const names = [...new Set([...gpWorks, ...blockWorks].map(r => r.name))].sort();
+    const rows = names.map(n => { const k = n.toLowerCase();
+      const have = A.filter(a => a.work.toLowerCase() === k).length, gpN = gpWorks.filter(r => r.name.toLowerCase() === k).length, bN = blockWorks.filter(r => r.name.toLowerCase() === k).length;
+      return { n, have, bN, reqN: have + gpN + bN }; });
+    document.getElementById('th-block').hidden = !BLOCK;
+    document.getElementById('gap-n').textContent = document.getElementById('gap-n2').textContent = rows.length;
+    document.getElementById('gap-rows').innerHTML = rows.map((x, i) => `<tr><td class="muted">${i + 1}</td><td>${x.n.replace(/[<>&]/g, '')}</td><td class="num">${x.have}</td>${BLOCK ? `<td class="num" style="${x.bN ? 'color:var(--saffron-600);font-weight:700' : ''}">${x.bN}</td>` : ''}<td class="num">${x.reqN}</td><td class="num"><b>${x.reqN - x.have}</b></td></tr>`).join('')
+      || `<tr><td colspan="${BLOCK ? 6 : 5}" class="empty"><b>No requirements yet</b>Add works in Step 2.</td></tr>`;
+    if (BLOCK) document.getElementById('gap-foot').textContent = 'Requirements = available + Panchayat new works + Block works · Gap = requirements − available';
+  }
+  drawGap();
+
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('tab-map').style.display = b.dataset.tab === 'map' ? 'grid' : 'none'; document.getElementById('tab-gap').style.display = b.dataset.tab === 'gap' ? 'block' : 'none'; if (b.dataset.tab === 'map') m.invalidateSize(); });
+</script>
+</body>
+</html>

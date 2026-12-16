@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Saved response of the live DoRD Model Sharing API for Chhattisgarh (Scode=33), 20 Nov 2026. Used in sample mode. -->
+<templates state_code="33" state_name="CHHATTISGARH">
+    <template count="1" id="25">
+        <sl_no>1</sl_no>
+        <state_code>33</state_code>
+        <state_name>CHHATTISGARH</state_name>
+        <id>25</id>
+        <template_name>Construction of Additional Classroom for Government School for Community (S No. 166 in the interim permissible list of 375 works)</template_name>
+        <master_category>Category 2 - Core Rural Infrastructure</master_category>
+        <sub_category>(iii) construction of school infrastructure, including kitchen sheds, additional classrooms, laboratories, compound walls and playgrounds</sub_category>
+        <work_type>Additional Class Rooms</work_type>
+        <pro_beneficiary_type>Community</pro_beneficiary_type>
+        <pro_status_local>Const. of Additional Classroom for Govt. School</pro_status_local>
+        <work_cat_code>AV</work_cat_code>
+        <shape_type>Point</shape_type>
+        <shape_type_value/>
+        <shape_type_unit/>
+        <unskilled_amount>87763.81</unskilled_amount>
+        <skilled_amount>52043.96</skilled_amount>
+        <semi_skilled_amount>29860.02</semi_skilled_amount>
+        <material_amount>509765.21</material_amount>
+        <total_estimate_cost>679433</total_estimate_cost>
+        <labour_material_cost_ratio>24.97:75.03</labour_material_cost_ratio>
+        <labour_cost_perc>24.97</labour_cost_perc>
+        <material_cost_perc>75.03</material_cost_perc>
+        <expected_persondays>292</expected_persondays>
+    </template>
+    <template count="2" id="24">
+        <sl_no>2</sl_no>
+        <state_code>33</state_code>
+        <state_name>CHHATTISGARH</state_name>
+        <id>24</id>
+        <template_name>Construction of Filtration Chamber for Defunct Borewell for Community (S No. 50 in the interim permissible list of 375 works)</template_name>
+        <master_category>Category 1 - Water-Related Works (for Water Security)</master_category>
+        <sub_category>(ii) construction or rejuvenation of ponds, percolation tanks, recharge pits, recharge shafts, injection wells and associated water harvesting structures</sub_category>
+        <work_type>Recharge Pits</work_type>
+        <pro_beneficiary_type>Community</pro_beneficiary_type>
+        <pro_status_local>Constr of Sand filter-Borewell recharge for Comm</pro_status_local>
+        <work_cat_code>WC</work_cat_code>
+        <shape_type>Point</shape_type>
+        <shape_type_value/>
+        <shape_type_unit/>
+        <unskilled_amount>10384.99</unskilled_amount>
+        <skilled_amount>2150.99</skilled_amount>
+        <semi_skilled_amount>1350.46</semi_skilled_amount>
+        <material_amount>38871.94</material_amount>
+        <total_estimate_cost>52758.38</total_estimate_cost>
+        <labour_material_cost_ratio>26.32:73.68</labour_material_cost_ratio>
+        <labour_cost_perc>26.32</labour_cost_perc>
+        <material_cost_perc>73.68</material_cost_perc>
+        <expected_persondays>34</expected_persondays>
+    </template>
+    <template count="3" id="23">
+        <sl_no>3</sl_no>
+        <state_code>33</state_code>
+        <state_name>CHHATTISGARH</state_name>
+        <id>23</id>
+        <template_name>Construction of Toilet for Government School for Community (S No. 163 in the interim permissible list of 375 works)</template_name>
+        <master_category>Category 2 - Core Rural Infrastructure</master_category>
+        <sub_category>(iii) construction of school infrastructure, including kitchen sheds, additional classrooms, laboratories, compound walls and playgrounds</sub_category>
+        <work_type>School Infrastructure</work_type>
+        <pro_beneficiary_type>Community</pro_beneficiary_type>
+        <pro_status_local>Construction of Multi Unit Toilets for School</pro_status_local>
+        <work_cat_code>RS</work_cat_code>
+        <shape_type>Point</shape_type>
+        <shape_type_value/>
+        <shape_type_unit/>
+        <unskilled_amount>57364.35</unskilled_amount>
+        <skilled_amount>16877</skilled_amount>
+        <semi_skilled_amount>38702.67</semi_skilled_amount>
+        <material_amount>289631.49</material_amount>
+        <total_estimate_cost>402575.51</total_estimate_cost>
+        <labour_material_cost_ratio>28.06:71.94</labour_material_cost_ratio>
+        <labour_cost_perc>28.06</labour_cost_perc>
+        <material_cost_perc>71.94</material_cost_perc>
+        <expected_persondays>191</expected_persondays>
+    </template>
+    <template count="4" id="22">
+        <sl_no>4</sl_no>
+        <state_code>33</state_code>
+        <state_name>CHHATTISGARH</state_name>
+        <id>22</id>
+        <template_name>Construction of Crematorium for Community (S No. 174 in the interim permissible list of 375 works)</template_name>
+        <master_category>Category 2 - Core Rural Infrastructure</master_category>
+        <sub_category>(iv) crematoria and community infrastructure</sub_category>
+        <work_type>Crematorium</work_type>
+        <pro_beneficiary_type>Community</pro_beneficiary_type>
+        <pro_status_local>Construction of Crematorium for Community</pro_status_local>
+        <work_cat_code>AV</work_cat_code>
+        <shape_type>Point</shape_type>
+        <shape_type_value/>
+        <shape_type_unit/>
+        <unskilled_amount>76761.15</unskilled_amount>
+        <skilled_amount>42170.95</skilled_amount>
+        <semi_skilled_amount>24379.74</semi_skilled_amount>
+        <material_amount>431760.11</material_amount>
+        <total_estimate_cost>575071.95</total_estimate_cost>
+        <labour_material_cost_ratio>24.92:75.08</labour_material_cost_ratio>
+        <labour_cost_perc>24.92</labour_cost_perc>
+        <material_cost_perc>75.08</material_cost_perc>
+        <expected_persondays>255</expected_persondays>
+    </template>
+</templates>

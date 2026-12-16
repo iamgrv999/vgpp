@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Sources | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .g-4 { grid-template-columns: repeat(4, 1fr); }
+  .msg { max-width: 420px; overflow-wrap: anywhere; }
+  .mode { font-size: .74rem; font-weight: 700; letter-spacing: .03em; padding: 1px 6px; border-radius: 3px; border: 1px solid; }
+  .mode.live { color: var(--green-700); border-color: #b5dcc1; background: var(--green-50); }
+  .mode.sample { color: var(--amber-700); border-color: #f0d49a; background: var(--amber-50); }
+  pre.cmd { background: #f4f6f9; border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px; font-size: .82rem; overflow-x: auto; margin: 6px 0 0; }
+  @media (max-width: 900px) { .g-4 { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body data-shell="app" data-role="district" data-nav="data">
+<main id="main" class="page">
+  <div class="page-head">
+    <div><h1>Data sources</h1>
+      <p>Data the portal takes from government APIs. Screens always read the saved copy in the VGPP database, so planning continues when an API is down. Saved data is refreshed in the background.</p></div>
+    <div class="actions"><button class="btn outline" id="reload" type="button">Reload</button></div>
+  </div>
+  <div class="grid g-4" id="kpis" style="margin-bottom:16px"></div>
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h3>Sources</h3></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Source</th><th>For</th><th>Mode</th><th>Last updated</th><th class="num">Records</th><th>Status</th><th>Needs</th><th style="width:96px"></th></tr></thead><tbody id="src"></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Estimate templates and their permissible works</h3><span class="small muted" id="tpl-n"></span></div>
+      <div class="notice info" style="margin:12px 14px 0"><div>Each DoRD model estimate is linked to one of the 375 permissible works. The link is read from "S No." in the template name; if it is wrong, choose the right work. A link you choose is kept at every refresh.</div></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:60px">ID</th><th>Template</th><th class="num">Cost</th><th class="num">Persondays</th><th style="width:38%">Permissible work</th></tr></thead><tbody id="tpl"></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>NREGA and LGD codes</h3></div>
+      <div style="padding:12px 14px" id="codes"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Maps and boundaries on our server</h3></div>
+      <div style="padding:12px 14px" id="maps"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>NRIS work IDs</h3><span class="small muted" id="nris-n"></span><button class="btn outline xs" id="nris-retry" style="margin-left:auto">Ask NRIS again for missing IDs</button></div>
+      <p class="small muted" style="margin:10px 14px 0">When a Gram Sabha resolution is approved, each annual work is checked with NRIS for an already registered asset nearby, and gets a temporary NRIS ID. When the District approves a work, it gets its approved NRIS ID.</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Work</th><th>Plan</th><th>Mode</th><th>Status</th><th>Temporary ID</th><th>Approved ID</th><th>Details</th></tr></thead><tbody id="nris"></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Recent refreshes</h3></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>When</th><th>Source</th><th>For</th><th>Mode</th><th>Result</th><th class="num">Records</th><th>Details</th></tr></thead><tbody id="runs"></tbody></table></div>
+    </div>
+  </div>
+</main>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/extdata.js"></script>
+<script>
+  const esc = VGX.esc, C = VG.D.catalogue;
+  const NAME = { estimates: 'Estimates (DoRD Model Sharing)', ejal: 'e-Jal recommended works', egramswaraj: 'eGramSwaraj assets', jalshakti: 'Jal Shakti water sources', nris: 'NRIS rural assets', nris_ids: 'NRIS work IDs', works: 'Permissible works (NREGA)' };
+  const NSTATUS = { pending: ['draft', 'Waiting'], temp: ['info', 'Temporary ID'], approved: ['ok', 'Approved ID'], duplicate: ['ret', 'Possible duplicate'], failed: ['ret', 'Failed'] };
+  const when = (t) => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+  const scopeName = (s) => s === '33' ? 'Chhattisgarh' : s === '3310014060' ? 'Sureli GP' : s;
+  const modeTag = (m) => `<span class="mode ${m}">${m === 'live' ? 'LIVE' : 'SAMPLE'}</span>`;
+  const options = (sel) => '<option value="">Not linked</option>' + C.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  let timer = null;
+
+  async function load() {
+    let d;
+    try { d = await VG.api('data/sources'); }
+    catch (e) { document.getElementById('src').innerHTML = `<tr><td colspan="8" class="empty"><b>Could not load</b>${esc(e.message)}</td></tr>`; return; }
+    const live = d.sources.filter(s => s.mode === 'live').length, failed = d.sources.filter(s => s.last_error).length;
+    document.getElementById('kpis').innerHTML = [
+      ['Sources', d.sources.length, `${live} live, ${d.sources.length - live} sample`, ''],
+      ['Estimate templates', d.templates.length, `${d.templates.filter(t => t.catalogue_id).length} linked to permissible works`, 'green'],
+      ['Panchayats with LGD code', `${d.codes.gp_with_lgd} / ${d.codes.gp_total}`, 'needed for eGramSwaraj and Jal Shakti', d.codes.gp_with_lgd ? '' : 'amber'],
+      ['Last refresh failed', failed, failed ? 'see Status below' : 'all sources fine', failed ? 'red' : 'green'],
+    ].map(([k, v, s, c]) => `<div class="kpi ${c}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+    document.getElementById('src').innerHTML = d.sources.map(s => `<tr><td><b>${esc(s.title)}</b></td><td>${esc(scopeName(s.scope))}</td><td>${modeTag(s.mode)}${s.fallback ? '<div class="small muted">set to live; the API was not reachable, so sample data is shown</div>' : ''}</td><td>${when(s.updated_at)}</td><td class="num">${s.count}</td>
+      <td class="msg">${s.refreshing ? '<span class="badge info">Refreshing…</span>' : s.last_error ? `<span class="badge ret">Last refresh failed</span><div class="small muted">${esc(s.last_error)}</div>` : s.updated_at ? '<span class="badge ok">OK</span>' : '<span class="badge draft">Not loaded yet</span>'}</td>
+      <td class="small muted">${esc(s.needs)}</td><td><button class="btn outline xs" data-src="${s.source}" data-scope="${s.scope}" ${s.refreshing ? 'disabled' : ''}>Refresh now</button></td></tr>`).join('');
+    document.getElementById('tpl-n').textContent = `${d.templates.length} for Chhattisgarh`;
+    document.getElementById('tpl').innerHTML = d.templates.map(t => `<tr><td class="muted">${t.template_id}</td><td>${esc(t.name)}</td><td class="num" style="white-space:nowrap">${VGX.inr(t.total)}${t.unit_value ? `<div class="small muted">per ${t.unit_value} ${esc(t.unit)}</div>` : '<div class="small muted">per work</div>'}</td><td class="num">${t.persondays == null ? '—' : VG.fmt(t.persondays)}</td>
+      <td><select class="input" data-tpl="${t.template_id}" aria-label="Permissible work for template ${t.template_id}">${options(t.catalogue_id)}</select>
+      <div class="small muted" style="margin-top:3px">${t.match === 'sno' ? `Linked by S No. ${t.sno}` : t.match === 'name' ? 'Linked by name' : t.match === 'manual' ? (t.catalogue_id ? 'Chosen by hand' : '<span style="color:var(--red-700)">Set to Not linked by hand: this estimate is not used</span>') : '<span style="color:var(--red-700)">Not linked: this estimate is not used</span>'}</div></td></tr>`).join('')
+      || '<tr><td colspan="5" class="empty"><b>No templates yet</b>Refresh the estimates source.</td></tr>';
+    document.getElementById('codes').innerHTML = `<p style="margin:0">${d.codes.gp_with_lgd} of ${d.codes.gp_total} Panchayats in this block have an LGD code${d.codes.gp_loaded ? ` (${VG.fmt(d.codes.gp_loaded)} Panchayats loaded in all)` : ''}. eGramSwaraj and Jal Shakti find a Panchayat by its LGD code, so in live mode they work only for Panchayats that have one.</p>
+      <p class="small muted" style="margin:8px 0 0">To load or update the codes, run this on the server with the MoRD master file (VBGRAMG_MASTER_DATA, one row per village). Add <b>--state 33</b> to load Chhattisgarh only.</p>
+      <pre class="cmd">python manage.py load_location_codes VBGRAMG_MASTER_DATA_repaired_utf8.csv</pre>
+      <p class="small muted" style="margin:8px 0 0">Under Docker, copy the file into the backend container first:</p>
+      <pre class="cmd">docker compose cp VBGRAMG_MASTER_DATA_repaired_utf8.csv backend:/app/var/
+docker compose exec backend python manage.py load_location_codes /app/var/VBGRAMG_MASTER_DATA_repaired_utf8.csv</pre>`;
+    const mc = d.map_cache || {}, nT = Object.values(mc).reduce((a, x) => a + x.tiles, 0), mb = Object.values(mc).reduce((a, x) => a + x.mb, 0);
+    const bd = d.boundaries || {};
+    document.getElementById('maps').innerHTML = `<p style="margin:0">The Bhuvan and India-WRIS map layers are served from this server. Each map tile is fetched from the government server once and then kept here, so saved areas keep working when Bhuvan or India-WRIS is down. Saved now: <b>${VG.fmt(nT)}</b> tiles (${mb.toFixed(1)} MB) in ${Object.keys(mc).length} layers.</p>
+      <p style="margin:8px 0 0">Boundaries saved in the database: ${Object.entries(bd).map(([k, n]) => `${esc(k)} ${n}`).join(' · ')}.</p>
+      <p class="small muted" style="margin:8px 0 0">To download an area in advance (default: Sureli GP, zoom 10 to 16), run on the server:</p>
+      <pre class="cmd">python manage.py seed_map_tiles
+python manage.py seed_map_tiles --bbox 80.9,20.0,81.6,20.6 --max-zoom 14</pre>
+      <p class="small muted" style="margin:8px 0 0">To load boundaries (GeoJSON file, or India-WRIS watersheds):</p>
+      <pre class="cmd">python manage.py load_boundaries villages.geojson --kind village --code-field LGD_CODE --name-field NAME
+python manage.py load_boundaries --wris-watersheds</pre>`;
+    const nw = d.nris_works || [];
+    document.getElementById('nris-n').textContent = `${nw.length} works · NRIS ${d.nris_mode === 'live' ? 'live' : 'sample mode'}`;
+    document.getElementById('nris').innerHTML = nw.map(n => `<tr><td>${esc(n.work_name)}<div class="small muted">${esc(n.work_id)}</div></td><td class="small">${esc(scopeName(n.unit_code))} · ${esc(n.fy)}</td><td>${modeTag(n.mode || d.nris_mode)}</td>
+      <td><span class="badge ${NSTATUS[n.status][0]}">${NSTATUS[n.status][1]}</span>${n.district_approved && !n.approved_id ? '<div class="small muted">approved by District</div>' : ''}</td>
+      <td class="small">${esc(n.temp_id) || '—'}</td><td class="small">${esc(n.approved_id) || '—'}</td><td class="small msg">${esc(n.error)}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="empty"><b>No works yet</b>Works appear here after a Gram Sabha resolution is approved.</td></tr>';
+    document.getElementById('runs').innerHTML = d.runs.map(r => `<tr><td>${when(r.started_at)}</td><td>${esc(NAME[r.source] || r.source)}</td><td>${esc(scopeName(r.scope))}</td><td>${modeTag(r.mode)}</td>
+      <td>${r.ok === null ? '<span class="badge info">Running</span>' : r.ok ? '<span class="badge ok">OK</span>' : '<span class="badge ret">Failed</span>'}</td><td class="num">${r.records}</td><td class="small msg">${esc(r.message)}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="empty"><b>No refreshes yet</b></td></tr>';
+    clearTimeout(timer);
+    if (d.sources.some(s => s.refreshing) || d.runs.some(r => r.ok === null)) timer = setTimeout(load, 3000);
+  }
+  document.getElementById('nris-retry').onclick = async (e) => {
+    e.target.disabled = true;
+    try { const r = await VG.api('data/nris/retry', { method: 'POST' }); vgppToast(r.started ? 'Asking NRIS again' : 'Already running'); }
+    catch (err) { vgppAlert(err.message); }
+    e.target.disabled = false; setTimeout(load, 1500);
+  };
+  document.body.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-src]'); if (!b) return;
+    b.disabled = true;
+    try { await VG.api(`data/sources/${b.dataset.src}/refresh?scope=${encodeURIComponent(b.dataset.scope)}`, { method: 'POST' }); vgppToast('Refresh started'); }
+    catch (err) { vgppAlert(err.message); }
+    setTimeout(load, 800);
+  });
+  document.body.addEventListener('change', async (e) => {
+    const s = e.target.closest('[data-tpl]'); if (!s) return;
+    try { await VG.api(`data/estimates/${s.dataset.tpl}/match`, { method: 'PUT', json: { catalogue_id: s.value ? +s.value : null } }); vgppToast('Link saved'); }
+    catch (err) { vgppAlert(err.message); }
+    load();
+  });
+  document.getElementById('reload').onclick = load;
+  load();
+</script>
+</body>
+</html>

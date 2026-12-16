@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Gram Panchayat Plan | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .rv-head { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; }
+  .dec { display: flex; gap: 6px; }
+  .dec label { border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 10px; font-size: .8rem; font-weight: 600; cursor: pointer; display: flex; gap: 6px; align-items: center; background: #fff; }
+  .dec input { margin: 0; }
+  .dec label.acc.on { background: var(--green-50); border-color: #9fd0ae; color: var(--green-700); }
+  .dec label.ret.on { background: var(--amber-50); border-color: #f0d49a; color: var(--amber-700); }
+  .dec label.rej.on { background: var(--red-50); border-color: #efb9b5; color: var(--red-700); }
+  .cls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .seg.sm button { padding: 2px 8px; font-size: .76rem; }
+  .input.sm { height: 28px; font-size: .8rem; width: 170px; }
+  .reason { margin-top: 6px; }
+  .reason textarea { min-height: 54px; font-size: .84rem; }
+  .tally { display: flex; gap: 16px; font-size: .86rem; }
+  .tally b { font-size: 1.05rem; }
+  #map { height: 520px; }
+  body.focus #map { height: max(420px, calc(100dvh - 300px)); }
+  /* decision shown as a coloured edge on the row, so returned and rejected works stand out when scrolling */
+  tr.d-acc td:first-child { box-shadow: inset 4px 0 0 var(--green-700); } tr.d-ret td:first-child { box-shadow: inset 4px 0 0 var(--amber-700); } tr.d-rej td:first-child { box-shadow: inset 4px 0 0 var(--red-700); }
+  tr.d-ret td, tr.d-rej td { background: #fffdf7; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .chips button { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 1px 8px; font: 500 .72rem var(--font); color: var(--navy-700); cursor: pointer; }
+  .chips button:hover { background: var(--navy-50, #eef4f9); }
+  .chk-size { margin-top: 4px; font-size: .74rem; line-height: 1.3; }
+  .resframe { width: 100%; height: 720px; border: 0; background: var(--bg); }
+</style>
+</head>
+<body data-shell="app" data-role="block" data-nav="review" data-focus="1" data-focus-steps="Read the resolution|Decide on each work|Finish and send" data-focus-active="1">
+<script>
+  const P = new URLSearchParams(location.search);
+  const SIGNED = (() => { try { return JSON.parse(sessionStorage.getItem('vgpp.user') || 'null'); } catch (e) { return null; } })();
+  const LEVEL = SIGNED ? (SIGNED.role === 'district' ? 'district' : 'block') : (P.get('level') === 'district' ? 'district' : 'block');
+  if (LEVEL === 'district') { document.body.dataset.role = 'district'; }
+  document.body.dataset.context = '<span>Financial Year <b>2027-28</b></span><span>Reviewing as <b>' + (LEVEL === 'district' ? 'District' : 'Block') + '</b></span>';
+</script>
+<main id="main" class="page">
+  <div class="rv-head" style="margin-bottom:14px">
+    <div class="page-head" style="margin:0"><div><a class="small" id="back" href="block-dashboard.html">← Back to dashboard</a>
+      <h1 id="title" style="margin-top:4px">Review of Gram Panchayat plan</h1>
+      <p id="sub">Loading the submitted resolution…</p></div></div>
+    <div class="card" style="min-width:300px"><div class="card-body tally" id="tally"></div></div>
+  </div>
+
+  <div class="notice info" style="margin-bottom:14px" id="rule"><div>Decide on each work in the annual plan. You cannot edit the Gram Sabha's plan: to ask for a change, return the work with a clear reason. Accepted works go to the <b id="to">District</b>.</div></div>
+
+  <div class="card">
+    <div class="tabs" role="tablist"><button class="on" data-tab="works">Works and decisions</button><button data-tab="res">Gram Sabha resolution</button><button data-tab="map">Map</button><button data-tab="persp">Perspective plan</button></div>
+    <div id="tab-works"><div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:44px">#</th><th>Work</th><th class="num">Quantity</th><th class="num">Estimated cost</th><th>Checks</th><th style="width:380px">Decision</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+    <div id="tab-res" style="display:none"><div id="res-box" class="card-body small muted">Loading the submitted resolution…</div></div>
+    <div id="tab-map" style="display:none"><div class="row" style="justify-content:flex-end;padding:8px 12px"><button class="btn outline sm" type="button" onclick="R && R.resolution && VG.openA0(null, R.resolution.id)">Print A0 map</button></div><div id="map"></div></div>
+    <div id="tab-persp" style="display:none"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Work</th><th>Local name</th><th class="num">Quantity</th><th>In annual plan</th></tr></thead><tbody id="persp"></tbody></table></div></div>
+  </div>
+
+  <div class="card" style="margin-top:16px"><div class="card-body row" style="justify-content:space-between">
+    <div class="small muted" id="final-note">Record a decision for every work to finish the review.</div>
+    <div class="row"><button class="btn outline" id="save">Save decisions</button><button class="btn go" id="finish" disabled>Finish review</button></div>
+  </div></div>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="confirm" aria-labelledby="c-title">
+  <div class="d-head"><div><h3 id="c-title">Finish review</h3><p>Please check before sending</p></div><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="d-body" id="c-body"></div>
+  <div class="d-foot"><button class="btn outline" data-close>Go back</button><button class="btn go" id="send">Confirm and send</button></div>
+</aside>
+
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script src="assets/js/sizecheck.js"></script>
+<script>
+  /* Block / District review of a submitted Gram Sabha resolution. Works come from the frozen, approved resolution
+     (with any correction the Panchayat sent back); decisions are saved on the server (draft until "Finish review").
+     Each work: Accept or Return (the Panchayat corrects and resends it, or proposes to drop it), plus its planning tier and
+     convergence. A decision already sent stays fixed; after a resend only the corrected works are open again. */
+  const gpCode = P.get('gp') || (VG.D.place && VG.D.place.code) || '';
+  /* src=block: the District reviews the Block's own resolution for this Panchayat */
+  const BR = P.get('src') === 'block', Q = BR ? '?src=block' : '', OWNER = BR ? 'Block' : 'Panchayat';
+  const gp = { code: gpCode, en: (VG.D.place && VG.D.place.name) || gpCode };
+  const up = LEVEL === 'district' ? 'final approval list' : 'District';
+  document.getElementById('to').textContent = up;
+  if (LEVEL === 'district') document.getElementById('back').href = 'district-dashboard.html';
+  document.getElementById('rule').firstElementChild.innerHTML = LEVEL === 'district'
+    ? 'Decide on each work the Block forwarded: <b>Accept</b> or <b>Return</b> to the Panchayat for correction. Returned works need a reason. To agree to a proposed drop, accept it.'
+    : 'Decide on each work: <b>Accept</b> (goes to the District) or <b>Return</b> to the Panchayat for correction. Returned works need a reason. To agree to a proposed drop, accept it.';
+  if (BR) {
+    document.getElementById('rule').firstElementChild.innerHTML = 'Decide on each work of the Block resolution: <b>Accept</b> or <b>Return</b> to the Block for correction. Returned works need a reason.';
+    const tab = document.querySelector('[data-tab="res"]'); if (tab) tab.textContent = 'Block resolution';
+  }
+
+  const A = VG.D.assets;
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let R = null, annual = [];
+  const st = { d: {}, final: '' };
+  const TIER = { gp: 'GP', bp: 'BP', zp: 'ZP' };
+  /* common reasons: one click adds the sentence to the reason box, which can then be edited */
+  const RET_WHY = ['Location is wrong: plot it at the actual site', 'Part of the work is outside the GP boundary', 'Possible duplicate of an existing asset nearby',
+    'Size on the map does not match the quantity', 'Quantity needs correction', 'Local name is unclear'];
+  const REJ_WHY = ['Not a permissible work under the scheme', 'Asset already exists at this site', 'Not feasible at this site', 'Not eligible under the scheme'];
+
+  const checks = (r) => {
+    const f = (R.flags || {})[r.no] || [];
+    const near = r.geom && r.geom.type === 'point' && A.some(a => a.work.toLowerCase() === r.work.toLowerCase() && VG.dist([a.lat, a.lng], r.geom.coords) < 100);  /* duplicate buffer, GIZ flow 9.4.3 */
+    return (!r.geom ? '<span class="badge ret">No location</span>' : f.length ? `<span class="badge pending" title="${esc(f.map(x => `${x.name} · ${x.origin} · ~${x.distance_m} m`).join('\n'))}">Possible overlap · ${f.length}</span>`
+      : near ? '<span class="badge pending">Near existing asset</span>' : '<span class="badge ok">Passed</span>')
+      + (() => { const c = r.geom && VGSIZE.compare(r.geom, r.qty_n, r.qty); return c ? `<div class="chk-size ${c.off ? 'pct-off' : 'muted'}" title="${esc(VGSIZE.TITLE)}">${c.off ? '⚠ ' : ''}Drawn ${esc(c.drawn)} · ${esc(c.pct)}</div>` : ''; })()
+      + (r.drop ? `<div style="margin-top:4px"><span class="badge ret" title="Accept to agree to the drop; return to ask the Panchayat to keep and correct it">Drop proposed</span><div class="small">${esc(r.drop_reason || '')}</div></div>`
+        : r.revision ? `<div style="margin-top:4px"><span class="badge info" title="Corrected by the Panchayat ${esc(r.corrected_at || '')}">Revised ${r.revision > 1 ? '×' + r.revision : ''}</span></div>` : '')
+      + (r.geom ? `<div><button class="btn ghost xs" data-focuswork="${esc(r.no)}">View on map</button></div>` : '');
+  };
+  function stage(n) { document.querySelectorAll('#focus-stages li').forEach((li, i) => { li.className = i + 1 < n || (n === 3 && st.final) ? 'done' : i + 1 === n ? 'now' : ''; const k = li.querySelector('.n'); if (k) k.textContent = li.className === 'done' ? '✓' : i + 1; }); }
+  const open = (no) => !(st.d[no] || {}).fin && !st.final;
+  function decCell(r) {
+    const x = st.d[r.no] || {}, ro = !open(r.no), dis = ro ? 'disabled' : '', flagged = ((R.flags || {})[r.no] || []).length;
+    const opt = (v, cls, label) => `<label class="${cls} ${x.dec === v ? 'on' : ''}"><input type="radio" name="d${r.no}" value="${v}" data-id="${r.no}" ${x.dec === v ? 'checked' : ''} ${dis}>${label}</label>`;
+    const b = LEVEL === 'district' ? (R.block_choice || {})[r.no] : null;
+    const chose = b ? `<div class="small muted" style="margin-bottom:4px">Block: agency <b>${TIER[b.tier] || 'GP'}</b>${b.conv === 'convergence' ? ` · convergence ${esc(b.scheme || '')}` : ''}${b.agency_why ? ` · ${esc(b.agency_why)}` : ''}</div>` : '';
+    return chose + `<div class="dec">${opt('acc', 'acc', 'Accept')}${opt('ret', 'ret', 'Return')}${x.dec === 'rej' ? opt('rej', 'rej', 'Rejected (earlier rule)') : ''}</div>
+      ${x.dec === 'acc' ? `<div class="cls"><span class="small muted">Implementing agency</span><span class="seg sm">${['gp', 'bp', 'zp'].map(t => `<button type="button" data-tier="${t}" data-no="${r.no}" class="${(x.tier || 'gp') === t ? 'on' : ''}" ${dis}>${TIER[t]}</button>`).join('')}</span>
+        <span class="seg sm"><button type="button" data-conv="convergence" data-no="${r.no}" class="${x.conv === 'convergence' ? 'on' : ''}" ${dis}>Convergence</button><button type="button" data-conv="non_convergence" data-no="${r.no}" class="${x.conv === 'non_convergence' ? 'on' : ''}" ${dis}>Not convergence</button></span>
+        ${x.conv === 'convergence' ? `<input class="input sm" data-scheme="${r.no}" list="schemes" placeholder="Convergence scheme, e.g. PMGSY" value="${esc(x.scheme || '')}" ${ro ? 'readonly' : ''}>` : ''}
+        ${((x.tier || 'gp') !== 'gp' || x.conv === 'convergence') && (!ro || x.agency_why) ? `<input class="input sm" data-agency_why="${r.no}" style="flex:1 1 100%" maxlength="300" placeholder="Reason for this agency / convergence" value="${esc(x.agency_why || '')}" ${ro ? 'readonly' : ''}>` : ''}</div>` : ''}
+      ${x.dec === 'ret' || x.dec === 'rej' || (x.dec === 'acc' && flagged) ? `<div class="reason"><textarea class="input" data-why="${r.no}" placeholder="${x.dec === 'acc' ? 'Note why you accept despite the possible overlap (optional)' : x.dec === 'ret' ? 'What the Panchayat must correct, e.g. move the pond to the low point near the school (required)' : 'Why the work is rejected (required)'}" ${ro ? 'readonly' : ''}>${esc(x.why || '')}</textarea>
+        ${!ro && (x.dec === 'ret' || x.dec === 'rej') ? `<div class="chips" aria-label="Common reasons">${(x.dec === 'ret' ? RET_WHY : REJ_WHY).map(t => `<button type="button" data-chip="${r.no}">${esc(t)}</button>`).join('')}</div>` : ''}</div>` : ''}
+      ${ro && x.fin ? '<div class="small muted" style="margin-top:4px">Decision sent</div>' : ''}`;
+  }
+  function draw() {
+    const fin = !!st.final, rows = document.getElementById('rows');
+    stage(fin ? 3 : Object.keys(st.d).length ? 2 : 1);
+    if (!R || !R.ready) {
+      rows.innerHTML = `<tr><td colspan="6"><div class="notice info" style="margin:8px 0"><div>${esc(R ? R.message : 'Loading…')}</div></div></td></tr>`;
+      document.getElementById('tally').innerHTML = '<span class="muted">Nothing to review yet</span>';
+      document.getElementById('finish').disabled = document.getElementById('save').disabled = true;
+      document.getElementById('final-note').textContent = R ? R.message : '';
+      return;
+    }
+    rows.innerHTML = annual.length ? annual.map(r => `<tr data-row="${esc(r.no)}" class="${(st.d[r.no] || {}).dec ? 'd-' + st.d[r.no].dec : ''}"><td class="muted">${esc(r.no)}</td><td>${esc(r.local || r.work)}<div class="small muted">${esc(r.work)}</div></td><td class="num">${esc(r.qty)}</td>
+      <td class="num">${r.cost && r.cost !== '—' ? `₹ ${esc(r.cost).replace(/^₹ /, '')}<div class="small muted">DoRD estimate${r.persondays ? ' · ' + VG.fmt(r.persondays) + ' persondays' : ''}</div>` : '<span class="muted small">Not available</span>'}</td>
+      <td>${checks(r)}</td><td>${decCell(r)}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">No works to decide.</td></tr>';
+    const n = (v) => annual.filter(r => (st.d[r.no] || {}).dec === v).length, nA = n('acc'), nR = n('ret'), nJ = n('rej'), nU = annual.length - nA - nR - nJ;
+    document.getElementById('tally').innerHTML = `<span><b style="color:var(--green-700)">${nA}</b> accepted</span><span><b style="color:var(--amber-700)">${nR}</b> returned</span>${nJ ? `<span><b style="color:var(--red-700)">${nJ}</b> rejected</span>` : ''}<span><b>${nU}</b> pending</span>`;
+    const missing = annual.some(r => { const x = st.d[r.no] || {}; return (x.dec === 'ret' || x.dec === 'rej') && !(x.why || '').trim(); });
+    document.getElementById('finish').disabled = nU > 0 || missing || fin;
+    document.getElementById('save').disabled = fin;
+    document.getElementById('final-note').innerHTML = fin ? `<span class="badge ${st.final.startsWith('Forwarded') || st.final.startsWith('Approved') || st.final.startsWith('Partly') ? 'ok' : 'ret'}">${esc(st.final)}</span> Review completed${R.finished_at ? ' on ' + esc(R.finished_at) : ''}.${R.ack ? ` Acknowledgement <b>${esc(R.ack)}</b> <button type="button" class="btn ghost xs" id="ack-print">Print acknowledgement</button>` : ''}`
+      : missing ? 'Add a reason for each returned or rejected work.' : nU ? `Record a decision for every work (${nU} left).` : 'All works decided. Finish the review to send it.';
+  }
+  const payload = () => { const d = {}; annual.forEach(r => { const x = st.d[r.no]; if (x && x.dec && !x.fin) d[r.no] = x; }); return { decisions: d }; };
+  let saveTimer = null;
+  async function save(toast) {
+    clearTimeout(saveTimer);
+    try { await VG.api(`reviews/${LEVEL}/${gp.code}/${VG.FY}${Q}`, { method: 'PUT', json: payload() }); if (toast) vgppToast('Decisions saved'); }
+    catch (e) { vgppAlert(e.message || 'The decisions could not be saved. Please try again.', 'err'); }
+  }
+  const autosave = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => save(false), 700); };
+  const set = (no, k, v) => { st.d[no] = Object.assign(st.d[no] || {}, { [k]: v }); };
+  document.getElementById('save').onclick = () => save(true);
+  document.getElementById('rows').addEventListener('change', (e) => { if (e.target.dataset.id) { set(e.target.dataset.id, 'dec', e.target.value); draw(); autosave(); } });
+  document.getElementById('rows').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-chip]');
+    if (c) { const no = c.dataset.chip, cur = ((st.d[no] || {}).why || '').trim(), add = c.textContent;
+      if (!cur.includes(add)) { set(no, 'why', cur ? `${cur.replace(/[.\s]*$/, '')}. ${add}.` : `${add}.`); draw(); autosave(); }
+      const ta = document.querySelector(`[data-why="${no}"]`); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return; }
+    const t = e.target.closest('[data-tier],[data-conv],[data-focuswork]'); if (!t || t.disabled) return;
+    if (t.dataset.focuswork) { focusWork(t.dataset.focuswork); return; }
+    if (t.dataset.tier) set(t.dataset.no, 'tier', t.dataset.tier); else set(t.dataset.no, 'conv', t.dataset.conv);
+    draw(); autosave();
+  });
+  const keepTyping = (e, key) => { const id = e.target.dataset[key], pos = e.target.selectionStart; draw(); const t = document.querySelector(`[data-${key}="${id}"]`); if (t) { t.focus(); t.setSelectionRange(pos, pos); } autosave(); };
+  document.getElementById('rows').addEventListener('input', (e) => {
+    if (e.target.dataset.why) { set(e.target.dataset.why, 'why', e.target.value); keepTyping(e, 'why'); }
+    else if (e.target.dataset.scheme) { set(e.target.dataset.scheme, 'scheme', e.target.value); keepTyping(e, 'scheme'); }
+    else if (e.target.dataset.agency_why !== undefined) { set(e.target.dataset.agency_why, 'agency_why', e.target.value); autosave(); return; }
+  });
+
+  async function load() {
+    if (!gp.code) {  /* opened without a plan: nothing has been submitted or chosen yet */
+      R = { ready: false, message: 'Nothing to review. Plans appear on your dashboard once a Panchayat submits its Gram Sabha resolution.' };
+      document.getElementById('title').textContent = 'No plan selected'; document.getElementById('sub').textContent = '';
+      draw(); return;
+    }
+    try { R = await VG.api(`reviews/${LEVEL}/${gp.code}/${VG.FY}${Q}`); }
+    catch (e) { R = { ready: false, message: e.status === 401 ? 'Please sign in again to review this plan.' : e.status === 403 ? 'This plan is outside your area or role.' : 'The plan could not be loaded. Please try again.' }; }
+    const res = R.resolution;
+    document.getElementById('title').textContent = `${R.resolution ? R.resolution.unit_name : gp.en} GP · ${BR ? 'Block resolution' : 'Plan'} ${res ? res.fy_display : '2027–28'}`;
+    document.getElementById('sub').textContent = res && res.status === 'Submitted'
+      ? `Submitted on ${res.submitted_at} · Resolution ${res.res_id}` + (LEVEL === 'district' && R.block ? ` · Block review ${R.block.finished_at} (${R.block.final})` : '')
+      : 'Not submitted yet';
+    annual = R.works || [];
+    st.d = {}; Object.entries(R.decisions || {}).forEach(([k, v]) => { st.d[k] = { ...v }; });
+    /* the District starts from the agency and convergence the Block chose */
+    if (LEVEL === 'district') annual.forEach(w => { const b = (R.block_choice || {})[w.no]; if (b && !st.d[w.no]) st.d[w.no] = { ...b }; });
+    st.final = R.final || '';
+    const all = R.annual_all || [];
+    document.getElementById('persp').innerHTML = [...all.map(r => [r, true]), ...(R.perspective || []).map(r => [r, false])]
+      .map(([r, y]) => `<tr><td>${esc(r.work)}</td><td>${esc(r.local)}</td><td class="num">${esc(r.qty)}</td><td>${y ? `<span class="badge ok plain">Yes</span> <span class="small muted">${esc((r.status || {}).label || '')}</span>` : '<span class="muted">Later years</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Shown after the Panchayat submits.</td></tr>';
+    draw(); if (m) drawMap();
+  }
+
+  /* map: annual works (returned red, rejected grey, others orange), possible overlaps circled */
+  let m, workLayer;
+  function drawMap() {
+    workLayer.clearLayers();
+    annual.forEach((r) => { const dec = (st.d[r.no] || {}).dec, col = dec === 'ret' ? '#d93025' : dec === 'rej' ? '#7d8b99' : '#e8772e', g = r.geom; if (!g) return;
+      const l = g.type === 'line' ? L.polyline(g.coords, { color: col, weight: 5 }) : g.type === 'area' ? L.polygon(g.coords, { color: col }) : L.circleMarker(g.coords, { radius: 8, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1 });
+      l._no = r.no; l.bindTooltip(`${r.no}. ${esc(r.local || r.work)}`, { permanent: true, direction: 'right', className: 'map-label' }).addTo(workLayer);
+      if (((R.flags || {})[r.no] || []).length) { const c = g.type === 'point' ? g.coords : g.coords[0]; L.circle(c, { radius: R.near_m || 100, color: '#b26a00', weight: 2, dashArray: '6 4', fill: false, interactive: false }).addTo(workLayer); } });
+  }
+  function showMap() {
+    if (!m) { m = VG.map('map'); L.layerGroup(A.map(a => VG.pin(a.lat, a.lng, '#9fb3c8', 3))).addTo(m); workLayer = L.layerGroup().addTo(m); }
+    setTimeout(() => m.invalidateSize(), 50); drawMap();
+  }
+  function focusWork(no) {
+    document.querySelector('.tabs button[data-tab="map"]').click();
+    const r = annual.find(x => x.no === no); if (!r || !r.geom) return;
+    const pts = r.geom.type === 'point' ? [r.geom.coords] : r.geom.coords;
+    setTimeout(() => m.fitBounds(L.latLngBounds(pts), { maxZoom: 17, padding: [80, 80] }), 120);
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    ['works', 'res', 'map', 'persp'].forEach(t => document.getElementById('tab-' + t).style.display = t === b.dataset.tab ? 'block' : 'none');
+    if (b.dataset.tab === 'res' && !b._loaded) { b._loaded = true; showResolution(); }
+    if (b.dataset.tab === 'map') showMap();
+  });
+
+  /* The Gram Sabha resolution under review: the signed, scanned PDF the Panchayat submitted (Phase 2). */
+  function showResolution() {
+    const box = document.getElementById('res-box'), r = R && R.resolution;
+    if (!r || r.status !== 'Submitted') { box.innerHTML = `<div class="notice info"><div>${esc(R ? R.message : 'Loading…')}</div></div>`; return; }
+    box.className = '';
+    box.innerHTML = `<div class="card-body small" style="border-bottom:1px solid var(--line-2)"><b>${esc(r.res_id)}</b> · FY ${esc(r.fy_display)} · approved ${esc(r.approved_at)} · submitted ${esc(r.submitted_at)}${r.submitted_by ? ' by ' + esc(r.submitted_by) : ''}</div>
+      <iframe class="resframe" title="Submitted Gram Sabha resolution" src="${window.VGPP_API}resolutions/${r.id}/document#view=FitH"></iframe>`;
+  }
+
+  const dr = document.getElementById('confirm'), sc = document.getElementById('scrim');
+  const close = () => { dr.classList.remove('open'); sc.classList.remove('open'); };
+  sc.onclick = close; dr.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+  document.getElementById('finish').onclick = () => {
+    const pick = (v) => annual.filter(r => (st.d[r.no] || {}).dec === v && open(r.no)), acc = pick('acc'), ret = pick('ret'), rej = pick('rej');
+    const list = (rows) => `<ul class="small">${rows.map(r => `<li>${esc(r.local || r.work)}${(st.d[r.no] || {}).why ? `<div class="muted">Reason: ${esc(st.d[r.no].why)}</div>` : ''}</li>`).join('')}</ul>`;
+    document.getElementById('c-body').innerHTML = `
+      <p class="small">${acc.length ? `<b>${acc.length}</b> work${acc.length > 1 ? 's' : ''} will go to the <b>${up}</b>.` : 'No works will be forwarded.'}</p>${list(acc)}
+      ${ret.length ? `<p class="small"><b>${ret.length}</b> work${ret.length > 1 ? 's' : ''} will go back to ${BR ? 'the Block (' + esc(R.resolution.unit_name) + ')' : esc(R.resolution.unit_name) + ' Gram Panchayat'} for correction:</p>${list(ret)}` : ''}
+      ${rej.length ? `<p class="small"><b>${rej.length}</b> work${rej.length > 1 ? 's' : ''} will be <b>rejected</b> (final):</p>${list(rej)}` : ''}
+      <div class="notice warn small"><div>After you confirm, these decisions cannot be changed. The ${OWNER} is notified.</div></div>`;
+    dr.classList.add('open'); sc.classList.add('open');
+  };
+  document.getElementById('send').onclick = async () => {
+    try {
+      await save(false);
+      await VG.api(`reviews/${LEVEL}/${gp.code}/${VG.FY}/finish${Q}`, { method: 'POST' });
+      close(); await load(); vgppAlert(R.ack ? `Review sent. Acknowledgement number ${R.ack}.` : 'Review sent.', 'ok');
+    } catch (e) { close(); vgppAlert(e.message || 'The review could not be finished. Please try again.', 'err'); }
+  };
+  document.addEventListener('click', (e) => {
+    if (e.target.id !== 'ack-print') return;
+    const w = window.open('', '_blank'); if (!w) return;
+    const n = (k) => annual.filter(r => (st.d[r.no] || {}).dec === k).length;
+    w.document.write(`<title>${esc(R.ack)}</title><body style="font-family:sans-serif;padding:32px"><h2>${LEVEL === 'district' ? 'District' : 'Block'} review acknowledgement</h2><p><b>${esc(R.ack)}</b></p>
+      <p>${esc(R.resolution.unit_name)} Gram Panchayat · Resolution ${esc(R.resolution.res_id)} · FY ${esc(R.resolution.fy_display)}</p><p>Outcome: <b>${esc(R.final)}</b> · ${esc(R.finished_at || '')}</p>
+      <p>Accepted ${n('acc')} · Returned ${n('ret')} · Rejected ${n('rej')}</p><table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>No.</th><th>Work</th><th>Decision</th><th>Agency</th><th>Convergence</th></tr>
+      ${annual.map(r => { const x = st.d[r.no] || {}; return `<tr><td>${esc(r.no)}</td><td>${esc(r.local || r.work)}</td><td>${{ acc: 'Accepted', ret: 'Returned', rej: 'Rejected' }[x.dec] || ''}</td><td>${x.dec === 'acc' ? TIER[x.tier || 'gp'] : ''}</td><td>${esc(x.conv === 'convergence' ? x.scheme || 'Yes' : '')}</td></tr>`; }).join('')}</table></body>`);
+    w.document.close(); w.print();
+  });
+  draw(); load();
+</script>
+<datalist id="schemes"><option>Jal Jeevan Mission</option><option>PMGSY</option><option>PMAY-G</option><option>SBM-G</option><option>15th Finance Commission</option><option>State scheme</option></datalist>
+</body>
+</html>

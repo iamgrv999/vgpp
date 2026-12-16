@@ -1,0 +1,58 @@
+/* Resolution document pages (on-screen preview and print). Sizes are in print units so the preview
+   and the printed A4 page match: 186 x 273 mm content inside 12 mm margins. */
+.rsheet { box-sizing: content-box; width: 186mm; height: 273mm; padding: 12mm; margin: 0 auto 14px; background: #fff; color: #111;
+  box-shadow: 0 1px 4px rgba(14,39,71,.18); border: 1px solid #d5dbe3; position: relative; overflow: hidden; display: flex; flex-direction: column;
+  font: 9pt/1.42 "Noto Sans", "Segoe UI", Arial, sans-serif; }
+.rsheet.draft::after { content: "DRAFT"; position: absolute; inset: 0; display: grid; place-items: center; font: 700 70pt "Noto Sans", Arial; color: rgba(14,39,71,.05); transform: rotate(-30deg); pointer-events: none; }
+.rd-top { display: flex; justify-content: space-between; align-items: flex-start; height: 26mm; flex: none; }
+.rd-id { font-size: 8pt; color: #333; line-height: 1.5; }
+.rd-id b { color: #0e2747; }
+.rd-qr { width: 24mm; height: 24mm; image-rendering: pixelated; }
+.rd-noqr { width: 24mm; height: 24mm; border: 1px dashed #b0b8c4; display: grid; place-items: center; text-align: center; font-size: 6.5pt; color: #7a8698; line-height: 1.3; }
+.rd-body { flex: 1; overflow: hidden; }
+.rd-foot { flex: none; display: flex; justify-content: space-between; gap: 6mm; font-size: 7pt; color: #555; border-top: 0.3mm solid #999; padding-top: 1.5mm; margin-top: 2mm; }
+.rd-gov { text-align: center; font-size: 8pt; font-weight: 700; letter-spacing: .3px; color: #0e2747; }
+.rd-title { text-align: center; font-size: 15pt; font-weight: 700; color: #0e2747; margin-top: 1.5mm; letter-spacing: .4px; }
+.rd-hi { text-align: center; font-family: "Noto Sans Devanagari", "Nirmala UI", sans-serif; font-size: 10pt; font-weight: 600; }
+.rd-sub { text-align: center; font-size: 8.5pt; color: #444; }
+.rd-unit { text-align: center; font-size: 8.5pt; font-weight: 600; margin-top: 1mm; }
+.rd-fy { text-align: center; font-size: 8.5pt; color: #333; padding-bottom: 2mm; border-bottom: 0.4mm solid #0e2747; }
+.rd-code { text-align: center; font: 6.5pt/1.4 Consolas, "Courier New", monospace; color: #444; margin-top: 1mm; word-break: break-all; }
+.rd-h { font-size: 9.5pt; color: #0e2747; margin: 3.5mm 0 1.5mm; padding-left: 2mm; border-left: 1mm solid #e8772e; }
+.rd-h .cont { font-weight: 400; color: #666; font-size: 8pt; }
+.rsheet p { margin: 0 0 1.5mm; text-align: justify; }
+.rd-t { width: 100%; border-collapse: collapse; font-size: 8pt; }
+.rd-t th { background: #15365f; color: #fff; text-align: left; font-weight: 600; padding: 1.2mm 1.6mm; }
+.rd-t td { border-bottom: 0.2mm solid #c9d0d9; padding: 1.2mm 1.6mm; vertical-align: top; }
+.rd-t .n { text-align: right; }
+.rd-t tr { break-inside: avoid; page-break-inside: avoid; }
+.rd-t thead { display: table-header-group; }
+.rd-t tr.tot td { font-weight: 700; background: #eef3f9; }
+.rd-t td.none { color: #777; font-style: italic; }
+.rd-t .loc { color: #555; }
+.rd-t.att td { height: 5.2mm; }
+.rd-note { font-size: 7pt; color: #666; margin-top: 1mm; }
+.rd-sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; margin-top: 2mm; }
+.rd-sigs .sig { border: 0.2mm solid #c9d0d9; }
+.rd-sigs .who { background: #eef3f9; padding: 1.2mm 2mm; display: flex; flex-direction: column; }
+.rd-sigs .who span { font-size: 7pt; color: #555; }
+.rd-sigs .line { padding: 3mm 2mm 2mm; font-size: 8pt; }
+
+/* MoRD Gram Sabha template v4 */
+.rd-hdr { text-align: center; font-size: 8.5pt; line-height: 1.45; margin-bottom: 2mm; color: #0e2747; }
+.rd-hdr b { text-decoration: underline; }
+.rd-under { font-style: italic; font-weight: 600; margin-top: .3mm; }
+.rd-act { font-style: italic; font-weight: 600; color: #111; padding-bottom: 2mm; border-bottom: 0.4mm solid #0e2747; }
+.rd-fcode { font: 6.5pt/1.4 Consolas, "Courier New", monospace; word-break: break-all; }
+.rd-paras { margin: 0; padding-left: 5mm; font-size: 8.5pt; line-height: 1.4; }
+.rd-paras li { margin-bottom: 1mm; }
+.rsheet, .rsheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.rd-paras { font-size: 8pt; line-height: 1.32; }
+.rd-paras li { margin-bottom: .6mm; }
+.rd-t.sum th { font-size: 7pt; padding: .8mm 1.4mm; line-height: 1.2; }
+.rd-t.sum td { padding: .8mm 1.6mm; }
+.rd-sigs.v4 { margin-top: 1mm; }
+.rd-sigs.v4 .line { padding: 5mm 2mm 0; }
+.rd-sigs.v4 .who { background: none; padding: .6mm 2mm 1.2mm; }
+.rd-t.att.v4 td { height: 4.6mm; padding-top: .6mm; padding-bottom: .6mm; }
+.rd-hdr + .rd-title { margin-top: 0; }

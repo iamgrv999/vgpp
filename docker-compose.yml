@@ -1,0 +1,44 @@
+# VGPP with its own Docker network on an explicit subnet.
+# An explicit subnet avoids Docker's automatic address pools, which are exhausted
+# on this server ("all predefined address pools have been fully subnetted").
+#
+#   API:      http://<server>:6034/vbgramg/vgpp/api/
+#   Frontend: http://<server>:6036/vbgramg/vgpp/
+
+services:
+  backend:
+    build: ./backend
+    container_name: vgpp_backend
+    env_file: .env
+    restart: unless-stopped
+    ports:
+      - "${VGPP_API_PORT:-6034}:8000"
+    volumes:
+      # SQLite database and uploaded signed resolutions survive rebuilds
+      - vgpp_var:/app/var
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/vbgramg/vgpp/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    build: ./frontend
+    container_name: vgpp_frontend
+    depends_on:
+      - backend
+    restart: unless-stopped
+    ports:
+      - "${VGPP_WEB_PORT:-6036}:80"
+
+volumes:
+  vgpp_var:
+    name: vgpp_var
+
+networks:
+  default:
+    name: vgpp_net
+    ipam:
+      config:
+        - subnet: ${VGPP_SUBNET:-100.64.34.0/28}

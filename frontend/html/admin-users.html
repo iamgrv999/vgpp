@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User Management | VGPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/theme.css">
+<style>
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 14px 0; }
+  .filters .input { width: auto; min-width: 180px; }
+  .filters .grow { flex: 1; min-width: 220px; }
+  .form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; padding: 14px; }
+  .form .wide { grid-column: span 3; }
+  .pw-box { margin: 0 14px 14px; padding: 10px 12px; border: 1px solid #b5dcc1; background: var(--green-50); border-radius: 4px; }
+  .pw-box code { font-size: 1.05rem; font-weight: 700; letter-spacing: .04em; background: #fff; padding: 2px 8px; border: 1px solid #b5dcc1; border-radius: 3px; user-select: all; }
+  .acts { white-space: nowrap; }
+  .acts .btn { margin-left: 4px; }
+  .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px 14px; }
+  .det { font-size: .8rem; color: var(--muted); max-width: 420px; overflow-wrap: anywhere; }
+  tr.off td { color: var(--muted); }
+  @media (max-width: 900px) { .form { grid-template-columns: 1fr; } .form .wide { grid-column: span 1; } }
+</style>
+</head>
+<body data-shell="app" data-role="sysadmin" data-nav="users">
+<main id="main" class="page">
+  <div class="page-head">
+    <div><h1>User management</h1>
+      <p>Add logins, set each person's role and area, reset passwords and switch logins off. Every change is kept in the audit log below.</p></div>
+    <div class="actions"><button class="btn" id="add-btn" type="button">Add user</button></div>
+  </div>
+
+  <div class="card" id="form-card" hidden style="margin-bottom:16px">
+    <div class="card-head"><h3 id="form-title">Add user</h3><button class="btn outline sm" type="button" id="form-close" style="margin-left:auto">Close</button></div>
+    <form class="form" id="uform" autocomplete="off">
+      <div class="field"><label for="f-user">Username <span class="req">*</span></label><input class="input" id="f-user" required maxlength="60"><span class="hint">Letters, numbers and . _ @ - only</span></div>
+      <div class="field"><label for="f-name">Name or designation <span class="req">*</span></label><input class="input" id="f-name" required maxlength="120"></div>
+      <div class="field"><label for="f-role">Role <span class="req">*</span></label><select class="input" id="f-role"></select></div>
+      <div class="field"><label for="f-state">State</label><select class="input" id="f-state"></select></div>
+      <div class="field"><label for="f-district">District</label><select class="input" id="f-district"></select></div>
+      <div class="field"><label for="f-block">Block</label><select class="input" id="f-block"></select></div>
+      <div class="field"><label for="f-gp">Gram Panchayat</label><select class="input" id="f-gp"></select></div>
+      <div class="field" id="pw-field"><label for="f-pw">Password</label><input class="input" id="f-pw" type="text" autocomplete="new-password"><span class="hint">Leave empty to get a temporary password</span></div>
+      <div class="field" id="active-field" hidden><label for="f-active">Login</label><select class="input" id="f-active"><option value="1">Active</option><option value="0">Switched off</option></select></div>
+      <div class="wide"><div class="small muted" id="area-hint" style="margin-bottom:10px"></div>
+        <button class="btn" type="submit" id="f-save">Save</button> <span class="small" id="f-err" style="color:var(--red-700)"></span></div>
+    </form>
+    <div class="pw-box" id="pw-box" hidden></div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h3>Logins</h3><span class="small muted" id="u-n"></span></div>
+      <div class="filters">
+        <input class="input grow" id="q" type="search" placeholder="Search username, name or area code" aria-label="Search logins">
+        <select class="input" id="role-f" aria-label="Filter by role"><option value="">All roles</option></select>
+        <select class="input" id="active-f" aria-label="Filter by status"><option value="">Active and switched off</option><option value="1">Active only</option><option value="0">Switched off only</option></select>
+      </div>
+      <div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Area</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
+      <div class="pager" id="u-pager"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Audit log</h3><span class="small muted" id="a-n"></span></div>
+      <div class="filters">
+        <input class="input grow" id="aq" type="search" placeholder="Username" aria-label="Filter the audit log by username">
+        <select class="input" id="aact" aria-label="Filter by action"><option value="">All actions</option><option value="user_created">Login added</option><option value="user_updated">Login changed</option><option value="password_reset">Password reset</option><option value="login">Signed in</option><option value="login_failed">Sign-in failed</option></select>
+      </div>
+      <div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>When</th><th>By</th><th>Action</th><th>Login</th><th>Details</th><th>IP address</th></tr></thead><tbody id="audit"></tbody></table></div>
+      <div class="pager" id="a-pager"></div>
+    </div>
+  </div>
+</main>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/shell.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const when = (t) => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+  const ACTION = { user_created: 'Login added', user_updated: 'Login changed', password_reset: 'Password reset', login: 'Signed in', login_failed: 'Sign-in failed' };
+  const LEVELS = ['state', 'district', 'block', 'gp'], SEL = { state: 'f-state', district: 'f-district', block: 'f-block', gp: 'f-gp' };
+  let ROLES = [], uPage = 1, aPage = 1, editing = null, qTimer = null;
+
+  const areaLevel = () => (ROLES.find(r => r.role === $('f-role').value) || {}).area || null;
+  async function fill(level, parent, pick) {
+    const el = $(SEL[level]);
+    el.innerHTML = '<option value="">—</option>';
+    if (level !== 'state' && !parent) return;
+    const d = await VG.api(`admin/areas?level=${level}&parent=${encodeURIComponent(parent || '')}`);
+    el.innerHTML = '<option value="">Choose…</option>' + d.items.map(x => `<option value="${x.code}">${esc(x.name)} (${x.code})</option>`).join('');
+    if (pick) el.value = pick;
+  }
+  function showAreas() {
+    const lv = areaLevel(), upto = lv ? LEVELS.indexOf(lv) : -1;
+    LEVELS.forEach((l, i) => { $(SEL[l]).disabled = i > upto; $(SEL[l]).closest('.field').style.opacity = i > upto ? .45 : 1; });
+    $('area-hint').textContent = !lv ? 'This role is not tied to an area.' : `Choose the ${lv === 'gp' ? 'Gram Panchayat' : lv} this login works for.`;
+  }
+  async function setArea(code) {
+    await fill('state', '', code ? code.slice(0, 2) : '');
+    if (code && code.length >= 4) await fill('district', code.slice(0, 2), code.slice(0, 4)); else await fill('district', code && code.slice(0, 2));
+    if (code && code.length >= 7) await fill('block', code.slice(0, 4), code.slice(0, 7)); else await fill('block', code && code.length >= 4 ? code.slice(0, 4) : '');
+    if (code && code.length === 10) await fill('gp', code.slice(0, 7), code); else await fill('gp', code && code.length >= 7 ? code.slice(0, 7) : '');
+    showAreas();
+  }
+  $('f-state').onchange = async (e) => { await fill('district', e.target.value); await fill('block', ''); await fill('gp', ''); showAreas(); };
+  $('f-district').onchange = async (e) => { await fill('block', e.target.value); await fill('gp', ''); showAreas(); };
+  $('f-block').onchange = async (e) => { await fill('gp', e.target.value); showAreas(); };
+  $('f-role').onchange = showAreas;
+
+  function openForm(u) {
+    editing = u || null;
+    $('form-card').hidden = false; $('pw-box').hidden = true; $('f-err').textContent = '';
+    $('form-title').textContent = u ? `Change ${u.username}` : 'Add user';
+    $('f-user').value = u ? u.username : ''; $('f-user').readOnly = !!u;
+    $('f-name').value = u ? u.name : ''; $('f-role').value = u ? u.role : 'gp';
+    $('f-pw').value = ''; $('pw-field').hidden = !!u; $('active-field').hidden = !u; $('f-active').value = !u || u.active ? '1' : '0';
+    setArea(u ? u.area_code : '');
+    $('form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    (u ? $('f-name') : $('f-user')).focus();
+  }
+  $('add-btn').onclick = () => openForm(null);
+  $('form-close').onclick = () => { $('form-card').hidden = true; };
+  $('uform').onsubmit = async (e) => {
+    e.preventDefault(); $('f-err').textContent = '';
+    const lv = areaLevel(), area = lv ? $(SEL[lv]).value : '';
+    const btn = $('f-save'); btn.disabled = true;
+    try {
+      if (editing) {
+        await VG.api(`admin/users/${encodeURIComponent(editing.username)}`, { method: 'PUT', json: { name: $('f-name').value, role: $('f-role').value, area_code: area, active: $('f-active').value === '1' } });
+        vgppToast('Saved'); $('form-card').hidden = true;
+      } else {
+        const r = await VG.api('admin/users', { method: 'POST', json: { username: $('f-user').value.trim(), name: $('f-name').value, role: $('f-role').value, area_code: area, password: $('f-pw').value } });
+        showPassword(r.user.username, r.password, 'added');
+      }
+      loadUsers(); loadAudit();
+    } catch (x) { $('f-err').textContent = x.message; } finally { btn.disabled = false; }
+  };
+  function showPassword(user, pw, what) {
+    $('form-card').hidden = false; $('uform').hidden = false;
+    $('pw-box').hidden = false;
+    $('pw-box').innerHTML = pw
+      ? `<b>${esc(user)}</b> ${what}. Temporary password: <code>${esc(pw)}</code><div class="small muted" style="margin-top:6px">Give it to the person now. It is not shown again and is not kept in the audit log.</div>`
+      : `<b>${esc(user)}</b> ${what} with the password you entered.`;
+    $('pw-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function loadUsers() {
+    const q = encodeURIComponent($('q').value.trim());
+    let d;
+    try { d = await VG.api(`admin/users?q=${q}&role=${$('role-f').value}&active=${$('active-f').value}&page=${uPage}`); }
+    catch (x) { $('users').innerHTML = `<tr><td colspan="7" class="empty"><b>Could not load the logins</b>${esc(x.message)}</td></tr>`; return; }
+    $('u-n').textContent = `${d.total} login${d.total === 1 ? '' : 's'}`;
+    window._users = d.items;
+    $('users').innerHTML = d.items.map((u, i) => `<tr class="${u.active ? '' : 'off'}"><td><b>${esc(u.username)}</b></td><td>${esc(u.name)}</td><td>${esc(u.role_name)}</td><td>${esc(u.area)}${u.area_code ? ` <span class="small muted">${esc(u.area_code)}</span>` : ''}</td>
+      <td>${u.active ? '<span class="badge ok">Active</span>' : '<span class="badge draft">Switched off</span>'}</td><td>${when(u.last_login)}</td>
+      <td class="acts"><button class="btn outline xs" data-edit="${i}" type="button">Change</button><button class="btn outline xs" data-reset="${i}" type="button">Reset password</button></td></tr>`).join('')
+      || '<tr><td colspan="7" class="empty"><b>No logins match</b></td></tr>';
+    pager('u-pager', d, (p) => { uPage = p; loadUsers(); });
+  }
+  $('users').onclick = async (e) => {
+    const ed = e.target.closest('[data-edit]'), rs = e.target.closest('[data-reset]');
+    if (ed) openForm(window._users[+ed.dataset.edit]);
+    if (rs) {
+      const u = window._users[+rs.dataset.reset]; rs.disabled = true;
+      try { const r = await VG.api(`admin/users/${encodeURIComponent(u.username)}/reset-password`, { method: 'POST', json: {} });
+        $('uform').hidden = false; editing = null; $('form-title').textContent = 'Password reset'; $('uform').hidden = true; showPassword(u.username, r.password, 'password reset');
+        loadAudit(); }
+      catch (x) { vgppToast(x.message); } finally { rs.disabled = false; }
+    }
+  };
+  $('form-close').addEventListener('click', () => { $('uform').hidden = false; });
+  $('add-btn').addEventListener('click', () => { $('uform').hidden = false; });
+
+  function pager(id, d, go) {
+    $(id).innerHTML = d.pages > 1 ? `<span class="small muted">Page ${d.page} of ${d.pages}</span><button class="btn outline xs" ${d.page <= 1 ? 'disabled' : ''} data-p="${d.page - 1}" type="button">Previous</button><button class="btn outline xs" ${d.page >= d.pages ? 'disabled' : ''} data-p="${d.page + 1}" type="button">Next</button>` : '';
+    $(id).onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) go(+b.dataset.p); };
+  }
+  function detail(a) {
+    const d = a.detail || {};
+    return Object.entries(d).map(([k, v]) => Array.isArray(v) ? `${k}: ${esc(v[0] === '' ? '—' : v[0])} → ${esc(v[1] === '' ? '—' : v[1])}` : `${k}: ${esc(v)}`).join('; ');
+  }
+  async function loadAudit() {
+    let d;
+    try { d = await VG.api(`admin/audit?target=${encodeURIComponent($('aq').value.trim())}&action=${$('aact').value}&page=${aPage}`); }
+    catch (x) { $('audit').innerHTML = `<tr><td colspan="6" class="empty"><b>Could not load the audit log</b>${esc(x.message)}</td></tr>`; return; }
+    $('a-n').textContent = `${d.total} entr${d.total === 1 ? 'y' : 'ies'}`;
+    $('audit').innerHTML = d.items.map(a => `<tr><td>${when(a.at)}</td><td>${esc(a.actor || '—')}</td><td>${esc(ACTION[a.action] || a.action)}</td><td>${esc(a.target)}</td><td class="det">${detail(a)}</td><td class="small muted">${esc(a.ip)}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="empty"><b>Nothing recorded yet</b></td></tr>';
+    pager('a-pager', d, (p) => { aPage = p; loadAudit(); });
+  }
+  const later = (fn) => () => { clearTimeout(qTimer); qTimer = setTimeout(fn, 300); };
+  $('q').oninput = later(() => { uPage = 1; loadUsers(); });
+  $('role-f').onchange = () => { uPage = 1; loadUsers(); };
+  $('active-f').onchange = () => { uPage = 1; loadUsers(); };
+  $('aq').oninput = later(() => { aPage = 1; loadAudit(); });
+  $('aact').onchange = () => { aPage = 1; loadAudit(); };
+
+  VG.api('admin/roles').then(d => {
+    ROLES = d.items;
+    $('f-role').innerHTML = ROLES.map(r => `<option value="${r.role}">${esc(r.name)}</option>`).join('');
+    $('role-f').innerHTML = '<option value="">All roles</option>' + ROLES.map(r => `<option value="${r.role}">${esc(r.name)}</option>`).join('');
+  }).catch(() => {});
+  loadUsers(); loadAudit();
+})();
+</script>
+</body>
+</html>
